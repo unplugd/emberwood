@@ -302,8 +302,15 @@ function cast(i){
  const k=save.hot[i];
  if(!canUse(k)){if(skills[k])msg('Lv. '+skills[k][4]+'에 '+skills[k][0]+' 습득',1);return}
  const [name,cost,cd]=skills[k],lv=save.spells[k];
- if(p.timers[k]>0||lock>0||p.spin>0||p.flurry>0||p.roll>0)return;
+ if(p.timers[k]>0)return;
  if(p.mp<cost){msg(isMage()?'마나가 부족하다.':'기본 공격으로 투지를 모으세요.',.85);return}
+ // Only buffer near the end of an action. Recheck the target and cost on use.
+ const wait=max(lock,p.roll,p.spin||0,p.flurry||0);
+ if(wait>0||rollQueued){
+  if(wait<=.3)p.pendingSkill={i,until:stageTime+.35};
+  return
+ }
+ p.pendingSkill=null;
  const target=nearestFoe(skillRange[k]||650,p,!!skillRange[k]);
  if(!target&&(['bolt','inferno','comet'].includes(k)||skillRange[k]&&k!=='retreat')){msg('사거리 안에 적이 없다.',.8);return}
  if(k==='bloom'&&p.hp>=life()){msg('체력이 가득 찼다.',.8);return}
@@ -365,6 +372,10 @@ function tickHero(dt){
  if(random()<.5)burst(p.x,p.y,'#eafdf1',1,48)
  }else{
  p.stam=min(100,p.stam+dt*20);if(len&&!p.sw)p.dir=atan2(dy,dx);
+ if(p.pendingSkill&&!lock&&!p.spin&&!p.flurry){
+  const {i,until}=p.pendingSkill;p.pendingSkill=null;
+  if(stageTime<=until)cast(i)
+ }
  if((queued>0||attackHeld)&&!p.cd&&!p.spin&&!p.flurry){slash();queued=0}
  queued-=dt;
  p.walk=len>0;let v=(p.snare>0?.52:1)*(p.spin?243:p.sw?(isMage()?133:190):field?350:296)*(wears('boots')?1.18:1)*(wears('cloak')?1.12:1);

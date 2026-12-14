@@ -44,7 +44,7 @@ function engage(){
 function clearStick(){
  joy.id=null;joy.x=joy.y=0;$('stick').firstElementChild.style.transform=''
 }
-function resetInput(){clearStick();keys.clear();queued=0;rollQueued=attackHeld=false;waypoint=null;for(let b of document.querySelectorAll('.pressed'))b.classList.remove('pressed')}
+function resetInput(){if(p)p.pendingSkill=null;clearStick();keys.clear();queued=0;rollQueued=attackHeld=false;waypoint=null;for(let b of document.querySelectorAll('.pressed'))b.classList.remove('pressed')}
 function sound(){muted=!sounds.toggle();saveAudioPref()}
 function menu(k){if(mode==='story'||mode==='heroes'||mode==='dead'||winTimer||!ready)return;sounds.unlock();fx(k==='map'?'map':'ui');modal(mode?'':k)}
 function action(){
@@ -57,7 +57,17 @@ $('bag').innerHTML=img('bag');$('skills').innerHTML=img('book');
 for(let k of ['map','bag','status','skills','pause'])$(k).onclick=()=>menu(k);
 $('veil').onclick=e=>{if(e.target===$('veil')&&mode!=='dead')modal('')};
 function hot(i){if(!ready||mode||winTimer)return;engage();if(i===2)msg(drink('potion'),.85);else cast(i)}
-for(let i=0;i<3;i++)$(i===2?'drink':'cast'+i).onclick=()=>hot(i);
+for(let i=0;i<3;i++){
+ const b=$(i===2?'drink':'cast'+i);
+ // The stick owns the primary pointer. Secondary touches may never emit click.
+ b.onpointerdown=e=>{
+  if(e.button!==0)return;
+  e.preventDefault();
+  hot(i)
+ };
+ // Keyboard and assistive activation still work without double firing on release.
+ b.onclick=e=>{if(e.detail===0)hot(i)}
+}
 const shortcuts={KeyI:'bag',KeyB:'bag',KeyL:'skills',KeyC:'status',KeyM:'map',KeyP:'pause',KeyT:'quest',Escape:'pause'};
 const actions=['KeyJ','Space'];
 addEventListener('keydown',e=>{
@@ -86,7 +96,7 @@ function steer(e){
  let r=$('stick').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=hypot(x,y),f=min(r.width*.32,d)/max(d,1);
  joy.x=d>6?x/d:0;joy.y=d>6?y/d:0;$('stick').firstElementChild.style.transform='translate('+x*f+'px,'+y*f+'px)'
 }
-$('stick').onpointerdown=e=>{engage();joy.id=e.pointerId;$('stick').setPointerCapture(e.pointerId);steer(e)};
+$('stick').onpointerdown=e=>{if(joy.id!==null)return;engage();joy.id=e.pointerId;$('stick').setPointerCapture(e.pointerId);steer(e)};
 $('stick').onpointermove=steer;
 $('stick').onlostpointercapture=e=>{if(e.pointerId===joy.id)clearStick()};
 for(let id of ['slash','dodge']){

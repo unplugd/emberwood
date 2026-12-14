@@ -71,7 +71,7 @@ const raid=(()=>{
     return {id:info.id,slot,name:String(info.name||'').slice(0,24),job,hot,ranks,lv,power,armor,atk,
       x:478+slot%2*98,y:543+(slot-(size-1)/2)*90,hp,max:hp,mp,maxMp:mp,stam:100,
       dir:0,walk:false,sw:0,roll:0,hurt:0,inv:0,spin:0,guard:0,buff:0,combo:1,chain:0,
-      cd:0,lock:0,snare:0,parry:0,shield:0,timers:[0,0],pot:0,potions:4,revive:0,damage:0};
+      cd:0,lock:0,pendingSkill:null,snare:0,parry:0,shield:0,timers:[0,0],pot:0,potions:4,revive:0,damage:0};
   }
   function start(players,zone){
     zone=round(num(zone,0,6));
@@ -214,7 +214,7 @@ const raid=(()=>{
     p.hurt=.24;p.inv=.65;
     if(web)p.snare=1.25;
     if(!p.hp){
-      p.walk=false;p.roll=p.spin=p.sw=p.guard=p.shield=p.buff=p.parry=p.inv=0;
+      p.pendingSkill=null;p.walk=false;p.roll=p.spin=p.sw=p.guard=p.shield=p.buff=p.parry=p.inv=0;
       pulse(s,p,107,'#fc6878');
     }
   }
@@ -258,7 +258,14 @@ const raid=(()=>{
   }
   function cast(s,p,i){
     const k=p.hot[i],lv=p.ranks[i],skill=abilities[k];
-    if(!lv||p.timers[i]>0||p.mp<skill.cost||p.lock>0||p.spin>0)return;
+    if(!lv||p.timers[i]>0||p.mp<skill.cost)return;
+    // A press is present only in the first simulation step of a network update.
+    const wait=max(p.roll,p.lock,p.spin);
+    if(wait>0){
+      if(wait<=.3)p.pendingSkill={i,until:s.time+.35};
+      return
+    }
+    p.pendingSkill=null;
     const target=nearest(s,p,650);
     if(!target&&['comet','bolt','inferno','volley','rain','snare','retreat','pierce'].includes(k))return;
     if(k==='ambush'&&(!target||distance(p,target)>300))return;
@@ -425,15 +432,20 @@ const raid=(()=>{
     }
     if(p.roll>0){
       move(s,p,cos(p.dir)*565*dt,sin(p.dir)*565*dt);
-      return
+    }else{
+      p.stam=min(100,p.stam+20*dt);
+      if(p.walk&&!p.sw)p.dir=atan2(dy,dx);
+      const speed=(p.snare>0?.52:1)*(p.spin?243:p.sw?182:305)*dt/max(1,len);
+      if(p.walk&&!input.integrated)move(s,p,dx*speed,dy*speed);
     }
-    p.stam=min(100,p.stam+20*dt);
-    if(p.walk&&!p.sw)p.dir=atan2(dy,dx);
-    const speed=(p.snare>0?.52:1)*(p.spin?243:p.sw?182:305)*dt/max(1,len);
-    if(p.walk&&!input.integrated)move(s,p,dx*speed,dy*speed);
     if(!s.campaign&&s.rest>0)return;
+    if(p.pendingSkill&&!p.roll&&!p.lock&&!p.spin){
+      const {i,until}=p.pendingSkill;p.pendingSkill=null;
+      if(s.time<=until)cast(s,p,i)
+    }
     if(input?.q)cast(s,p,0);
     if(input?.r)cast(s,p,1);
+    if(p.roll>0)return;
     if(p.spin>0){
       const rogue=p.job==='rogue',size=rogue?104:178;
       if(p.spinHits<(rogue?3:5)&&(rogue?.42:1)-p.spin>=p.spinHits*(rogue?.14:.2)-.00001){
@@ -675,7 +687,7 @@ const raid=(()=>{
     if(s.wave===4){s.phase='win';return}
     s.rest=3.5;
     for(const p of s.players){
-      p.spin=p.roll=p.snare=p.revive=0;
+      p.pendingSkill=null;p.spin=p.roll=p.snare=p.revive=0;
       p.hp=min(p.max,p.hp+round(p.max*.35));p.stam=100;p.mp=p.maxMp;
       p.inv=1;
       pulse(s,p,112,'#67fbb0','bloom',.72)

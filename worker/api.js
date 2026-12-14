@@ -32,6 +32,7 @@ function regroup(g,id,narrow){
  }
 }
 function clearButtons(r){
+ for(const p of r.game?.players||[])p.pendingSkill=null
  for(const m of r.members){m.held={};m.button={};m.keyAt=0;m.travel=null}
 }
 function resumeScene(r,force,now){
@@ -89,7 +90,7 @@ function view(r,id,code,client={}){
   const mapKey=r.round+'-'+game.area
   const skip=client.mapKey===mapKey
   game={...game,players:game.players.map(p=>{
-   const {loot,atk,power,armor,spinPower,spinHits,cd,chain,slot,...actor}=p
+   const {loot,atk,power,armor,pendingSkill,spinPower,spinHits,cd,chain,slot,...actor}=p
    return actor
   }),foes:game.foes.map(e=>{
    const {speed,turn,wait,reinforced,partySize,...actor}=e

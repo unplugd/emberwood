@@ -1,3 +1,4 @@
+import { createContext, runInContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -292,4 +293,109 @@ test('between-poll taps survive high latency, duplicate input and release do not
  assert.ok(Math.abs(v.game.players[0].y-y+27.45)<.001)
  v=await send(700)
  assert.ok(y-v.game.players[0].y<280)
+})
+
+// Drive the production input handlers and combat loop without a renderer. A second
+// touch sends pointerdown but may never generate a compatibility click.
+function solo(job, lv = 5) {
+ const nodes = {}, handlers = {}
+ const element = id => nodes[id] ??= {
+  classList:{toggle(){},add(){},remove(){}}, firstElementChild:{style:{}},
+  getContext(){}, setPointerCapture(){},
+  getBoundingClientRect(){return {left:0,top:0,width:100,height:100}}
+ }
+ const env = createContext({
+  document:{getElementById:element,body:element('body'),addEventListener(){},querySelectorAll:()=>[]},
+  addEventListener:(key,cb)=>{handlers[key]=cb}, navigator:{maxTouchPoints:5},
+  matchMedia:()=>({matches:true}),devicePixelRatio:2,innerWidth:390,innerHeight:844,
+  sounds:{unlock(){},fx(){}},img(){},initHeroes(){},requestAnimationFrame(){},
+  performance,updateHud(){},localStorage:{setItem(){}}
+ })
+ for(const name of ['game','battle','control']){
+  runInContext(readFileSync('public/'+name+'.js','utf8'),env,{filename:name+'.js'})
+ }
+ const {hero,joy,save,step}=runInContext(`
+  save=syncSkills({...fresh('${job}'),lv:${lv}});
+  p={x:815,y:570,hp:40,mp:100,stam:100,vx:0,vy:0,dir:0,hit:new Set(),timers:{},pot:0};
+  ready=true;
+  ({hero:p,joy,save,step:()=>tick(.01)})
+ `,env)
+ const down=(id,pointerId)=>element(id).onpointerdown?.({
+  pointerId,button:0,clientX:85,clientY:50,isPrimary:pointerId===1,pointerType:'touch',preventDefault(){}
+ })
+ const key=code=>handlers.keydown({code,preventDefault(){}})
+ return {hero,joy,save,down,key,element,reset:env.resetInput,step(n=1){while(n-->0)step()}}
+}
+
+test('solo: second touch casts immediately, third touch drinks without stealing the stick',()=>{
+ const {hero,joy,save,down,step,element}=solo('warrior')
+ down('stick',1);step()
+ const before=hero.x
+ down('cast0',2)
+ assert.equal(hero.spin,1)
+ assert.equal(hero.mp,78)
+ down('drink',3)
+ assert.equal(save.items.potion,3)
+ step(10)
+ assert.ok(hero.x>before && hero.walk && hero.spin>0)
+ assert.equal(joy.id,1)
+ element('cast0').onlostpointercapture?.({pointerId:2})
+ element('stick').onlostpointercapture({pointerId:1})
+ assert.equal(joy.id,null)
+ // A late compatibility click must not burn a second cooldown.
+ step(410)
+ element('cast0').onclick?.({detail:1})
+ assert.equal(hero.timers.spin,0)
+ element('cast0').onclick({detail:0})
+ assert.equal(hero.spin,1)
+})
+
+test('solo: movement, dodge and rapid Q/R keep one valid follow-up without bypassing cooldowns',()=>{
+ const {hero,key,step,reset}=solo('guardian')
+ key('KeyD');key('KeyK');step();key('KeyQ')
+ assert.ok(hero.roll>0 && !hero.timers.bash)
+ step(29)
+ assert.ok(hero.walk && hero.x>815 && hero.timers.bash>0)
+ key('KeyR');key('KeyQ')
+ assert.ok(!hero.timers.brace)
+ step(32)
+ assert.ok(hero.timers.brace>0 && hero.timers.bash<4)
+ const mage=solo('mage',1)
+ mage.key('KeyD');mage.key('KeyR');mage.step()
+ assert.ok(!mage.hero.timers.bolt)
+ mage.key('KeyK');mage.step();mage.key('KeyQ');mage.reset();mage.step(35)
+ assert.ok(!mage.hero.timers.nova)
+ reset()
+})
+
+test('party: movement and both skills survive a dodge, a brief lock and repeated polls',async t=>{
+ const {tab,advance}=fixture(t),a=tab('guardian',['bash','brace']),b=tab('mage',['nova','bolt'])
+ const {code}=await a.create();await b.join(code)
+ const {round,game}=await a.send('start',code,{kind:'story',checkpoint:{at:4,seen:{0:true}}})
+ let seq=0,seconds=0
+ async function input(ms,extra={}){
+  advance(ms);seconds+=ms/1000
+  const v=await a.poll(code,{round,area:4,seq:++seq,input:{x:1,travel:{epoch:1,x:seconds,y:0},...extra}})
+  return v.game.players[0]
+ }
+ const rolling=await input(70,{roll:true,q:true})
+ assert.ok(rolling.x>game.players[0].x && rolling.roll>0 && !rolling.timers[0])
+ const first=await input(245)
+ assert.ok(first.timers[0]>0 && first.walk)
+ const second=await input(60,{r:true,attack:true})
+ assert.equal(second.timers[1],0)
+ const done=await input(310)
+ assert.ok(done.x>first.x && done.timers[0]<first.timers[0] && done.timers[1]>0)
+ assert.ok(done.mp>=66 && done.mp<70)
+})
+
+test('solo: all five classes can cast while moving and holding attack',()=>{
+ for(const [job,skill] of Object.entries({warrior:'spin',mage:'nova',archer:'focus',rogue:'flurry',guardian:'brace'})){
+  const {hero,save,step,down}=solo(job,18)
+  save.hot[1]=skill
+  down('stick',1);down('slash',2);step()
+  const x=hero.x
+  down('cast1',3);step(5)
+  assert.ok(hero.walk && hero.x>x && hero.timers[skill]>0,job)
+ }
 })
