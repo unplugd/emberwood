@@ -1,0 +1,40 @@
+#fieldUI{position:absolute;inset:0;pointer-events:none}
+#party #fieldMap{position:absolute;display:flex;flex-direction:column;right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 56px);width:clamp(126px,13vw,203px);padding:3px;gap:0;background:#170f1ff0;border:1px solid #a7836e;box-shadow:0 5px 24px #05030a80;opacity:.93}
+#party #fieldMap canvas{display:block;width:100%;height:auto}
+#fieldMap .mapTitle{padding:3px 2px 1px;font-size:13px;color:#ffe4b4}
+#fieldMap .mapGrid,#fieldMap .mapLegend{display:none}
+#party #fieldUI.expanded #fieldMap{top:50%;right:50%;transform:translate(50%,-50%);width:min(92vw,438px,91dvh);padding:10px;z-index:6;opacity:1}
+#fieldUI.expanded .mapTitle{font-size:16px;padding:6px 0}
+#fieldUI.expanded .mapLegend{display:block;color:#d7c8b5;font-size:13px;margin-top:8px}
+#fieldUI.expanded .mapGrid{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.mapGrid span{border:1px solid #624451;padding:5px 1px;color:#ac98a2;font-size:clamp(12px,3vw,14px)}
+.mapGrid .here{border-color:#ffdba4;background:#913b36;color:#fff6c5}
+.mapGrid .done{color:#85e4cb}
+.mapGrid .seen{color:#ffebcd}
+#fieldAction:not(:empty){position:absolute;left:50%;transform:translateX(-50%);bottom:max(88px,calc(env(safe-area-inset-bottom) + 64px));font-size:16px;color:#ffe6a0;background:linear-gradient(90deg,transparent,#100c1bea 12% 88%,transparent);padding:7px 34px;white-space:nowrap}
+#party #raidBtns #actattack.canUse{border-color:#ffec98;box-shadow:0 0 0 3px #f8bf7c52,0 0 24px #eca443a1}
+@media(max-width:670px),(max-height:550px){
+ #party #fieldMap{width:92px;top:calc(max(12px,env(safe-area-inset-top)) + 76px);right:max(8px,env(safe-area-inset-right))}
+ #fieldMap .mapTitle{font-size:12px}
+ #fieldAction:not(:empty){bottom:max(182px,calc(env(safe-area-inset-bottom) + 153px));font-size:14px;padding:6px 18px}
+}
+@media(max-height:550px){
+ #party #fieldMap{top:calc(max(12px,env(safe-area-inset-top)) + 76px);width:85px}
+ #party #fieldUI.expanded #fieldMap{width:min(70vw,434px);padding:5px}
+ #fieldUI.expanded #fieldMap canvas{width:auto;max-width:100%;height:40dvh}
+ #fieldUI.expanded #fieldMap .mapTitle{font-size:13px;padding:4px 0}
+ .mapGrid span{padding:2px 1px;font-size:12px}
+ #fieldAction:not(:empty){bottom:calc(env(safe-area-inset-bottom) + 25px)}
+}
+@media(max-height:370px){
+ #fieldUI.expanded #fieldMap canvas{height:31dvh}
+ #fieldUI.expanded .mapLegend{display:none}
+}
+@media(max-height:550px){
+ #party #fieldUI:not(.expanded) #fieldMap{top:calc(max(12px,env(safe-area-inset-top)) + 76px);width:88px;min-height:32px;padding:3px 1px}
+ #party #fieldUI:not(.expanded) #fieldMap canvas{display:none}
+ #party #fieldUI:not(.expanded) #fieldMap .mapTitle{padding:0;white-space:nowrap}
+}
+@media(min-width:671px) and (max-height:550px){
+ #party #fieldUI:not(.expanded) #fieldMap{top:calc(max(12px,env(safe-area-inset-top)) + 40px)}
+}

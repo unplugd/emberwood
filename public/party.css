@@ -1,0 +1,90 @@
+#game.raiding>:not(#world){display:none!important}
+#party{position:fixed;inset:0;z-index:100;color:#f5e7d2;word-break:keep-all;text-align:center}
+#party.lobby{display:flex;align-items:safe center;justify-content:center;background:linear-gradient(#08081049,#080511ab),url(title.webp) center/cover;overflow:auto;padding:max(env(safe-area-inset-top),18px) 14px max(24px,env(safe-area-inset-bottom))}
+#party.lobby *,.lobby{touch-action:pan-y}
+.tavern{width:min(490px,100%);border:1px solid #9d7863;outline:1px solid #bc7c643d;outline-offset:-6px;background:radial-gradient(ellipse at top,#391825db,transparent 48%),#0d0b13f5;box-shadow:0 17px 86px #07020b;padding:clamp(19px,3vw,32px);margin:auto}
+.sigil img{width:54px;margin:auto}
+.tavern h2{font:900 clamp(26px,4vw,36px)/1.3 "Noto Serif CJK KR",serif;letter-spacing:4px;margin:6px auto;color:#ffecd3}
+.tavern p,.tavern small{color:#d2bba9;font-size:14px;margin:10px 0 18px}
+.tavern label,.joinBox,.pick,.partyList>div{display:flex;gap:7px;align-items:center}
+.tavern label{font-size:14px;margin:12px 0;gap:12px;text-align:left}
+#party button,#party select,#party input{background:linear-gradient(#30222c,#19121c);color:#fae6d3;border:1px solid #926c56;box-shadow:inset 0 0 0 2px #130e186b,0 3px 10px #0a061195;min-height:44px;font-size:15px;font-weight:700;line-height:1.4;border-radius:3px;padding:9px 12px;min-width:0}
+#party input,#party select{background:#17141d;flex:1;user-select:text;-webkit-user-select:text;font:inherit;font-size:16px;touch-action:manipulation}
+#party input::placeholder{font-size:14px;color:#bdabae}
+#party .blood,#party .pick [aria-pressed=true]{background:linear-gradient(#802332,#4b1020);border-color:#ea967c;color:#fff1c8}
+#party .blood{width:100%;min-height:49px;letter-spacing:1.2px}
+#party button:disabled{opacity:.62;cursor:default}
+#party button:hover:enabled{filter:brightness(1.25)}
+#party .link{background:none;border:none;box-shadow:none;margin:10px auto -5px;font-size:14px;color:#cbb7ab}
+#party .pick button{flex:1;flex-direction:column;padding:10px 0 8px;gap:2px;font-size:14px;white-space:nowrap}
+#party .pick small{margin:0;font-size:12px}
+.pick img,.partyList img{width:32px;margin-bottom:5px}
+#party .joinBox button{width:37%;font-size:14px;white-space:nowrap;padding-inline:3px}
+.joinBox{margin-top:12px}
+.joinBox input{text-transform:uppercase}
+.joinBox .code{flex:1;color:#ffd39c;font:700 clamp(20px,5.4vw,29px) Georgia,serif;letter-spacing:3px;user-select:text;-webkit-user-select:text}
+.partyList{margin:18px 0}
+.partyList>div{border-bottom:1px solid #7044546b;font-size:14px;padding:6px 0}
+.partyList span{margin-left:auto;color:#e2bea0;font-size:13px}
+#party #raidMsg:not(:empty){color:#ffc293;display:block;padding-top:10px}
+#party .partyList img{margin:0}
+.battleUI{pointer-events:none;text-shadow:0 2px 4px #08030c,1px 1px #090b11}
+.battleUI>div{position:absolute}
+.battleUI button,#pad{pointer-events:auto}
+#squad,#raidTools,#raidStage{top:max(12px,env(safe-area-inset-top))}
+#squad{left:max(12px,env(safe-area-inset-left));text-align:left;max-width:32vw}
+.allyLine,#raidStage{padding:6px 12px;background:#100c18c9;font-size:14px;border:1px solid #856354;margin-bottom:4px;min-width:min(32vw,165px)}
+.lifeLine{height:5px;margin:4px 0;background:#04040b}
+.lifeLine i{display:block;height:100%}
+#raidStage{left:50%;transform:translateX(-50%);font-size:17px;min-width:24vw}
+#raidStage small{display:block;font-size:12px;color:#dcbfa9}
+#raidTools{right:max(12px,env(safe-area-inset-right));display:flex;gap:6px}
+#raidKeys,#raidTip,.battleUI #raidMsg{left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;font-size:14px}
+#raidKeys{bottom:22px}#raidTip{top:21%;color:#ffdda2}
+.battleUI #raidMsg{top:28%}
+#raidBtns,#pad{bottom:max(27px,env(safe-area-inset-bottom))}
+#pad{left:max(22px,env(safe-area-inset-left));border:2px solid #efd6be6b;background:#0a061968;width:118px;height:118px;border-radius:50%;display:grid;place-items:center}
+#pad i{background:#b7917fc2;width:45%;height:45%;border-radius:50%;border:2px solid #f9e5c6}
+#raidBtns{right:max(25px,env(safe-area-inset-right));display:flex;gap:8px;align-items:end}
+#party #raidBtns button{position:relative;width:58px;height:58px;border:2px solid #dcb893;border-radius:50%;padding:9px}
+#raidBtns small{position:absolute;top:-10px;left:-1px;background:#151420;padding:0 4px;font-size:13px}
+#raidBtns span:not(:empty){position:absolute;background:#150917bd;font-size:15px;padding:2px}
+#party #raidBtns #actattack{width:78px;height:78px;background:radial-gradient(#9a2933,#300d21)}
+@media(pointer:coarse),(max-width:1090px){#raidKeys{display:none}}
+@media(max-width:670px),(max-height:550px){
+ #party .pick{gap:4px}#party .pick button{font-size:13px}
+ #party .joinBox button{font-size:12px}
+ #pad{width:100px;height:100px;left:16px}
+ #raidBtns{right:14px;width:174px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:center;justify-items:center}
+ #party #raidBtns button{width:50px;height:50px}
+ #party #raidBtns #actattack{width:67px;height:67px;grid-column:2/4}
+ #raidStage{font-size:13px;top:max(12px,env(safe-area-inset-top));padding:5px;width:34vw}
+ #raidTools{flex-direction:column;gap:4px}
+ #party #raidTools button{min-height:32px;font-size:12px;padding:3px 9px}
+ .allyLine{font-size:11px;padding:3px 5px;max-width:30vw}
+ .lifeLine{height:3px;margin:2px 0}
+ #squad{left:5px}
+ #raidTip{top:25%;font-size:12px}
+}
+@media(max-height:470px){.allyLine{padding:1px 4px;margin-bottom:1px;font-size:10px}.lifeLine{margin:1px 0}#pad,#raidBtns{bottom:10px}}
+.tavern .expeditionNote{font-size:13px;margin-top:-7px;color:#c9998c}
+.modePick{display:flex;gap:8px;margin:12px 0}
+#party .modePick button{flex:1;color:#f4d9c4}
+#party .modePick button[aria-pressed=true]{border-color:#db9678;background:linear-gradient(#692635,#3b101f);color:#ffedbf}
+#raidStage{max-width:40vw;overflow-wrap:anywhere}
+#raidStage small{color:#ffe0b5;font-size:14px}
+#raidTip{background:linear-gradient(90deg,transparent,#120819b0 16% 84%,transparent);padding:4px 15px}
+#party .battleUI button{touch-action:none}
+@media(max-width:670px),(max-height:550px){
+ #raidStage{max-width:35vw;width:35vw;max-height:98px;overflow:hidden;font-size:13px}
+ #raidStage small{font-size:12px;line-height:1.28}
+ #raidTools{gap:3px;display:grid;grid-template-columns:auto auto}
+ #raidTools #retreatRaid{grid-column:1/-1}
+ #party #raidTools button{padding:2px 5px}
+ .allyLine{font-size:11px;overflow-wrap:anywhere;max-height:45px;overflow:hidden}
+ #raidTip{font-size:13px}
+}
+@media(max-height:470px){
+ #raidTools{display:flex;flex-direction:row;gap:4px}
+ .allyLine{max-height:34px}
+}

@@ -1,0 +1,295 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { database } from './database.mjs'
+
+// Use the same worker composition as build.mjs, without packaging any game assets.
+const source = ['const files = {};', ...['raid', 'campaign', 'api'].map(name =>
+  readFileSync('worker/' + name + '.js', 'utf8'))].join('\n')
+const { default: site } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+
+function fixture(t) {
+  const env = { DB: database() }
+  let now = 1800000000000
+  t.mock.method(Date, 'now', () => now)
+  async function post(data, status = 200) {
+    const request = new Request('https://game.test/api/party', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data)
+    })
+    const response = await site.fetch(request, env)
+    const result = await response.json()
+    assert.equal(response.status, status, data.op + ' returned ' + response.status + ' ' + (result.message || ''))
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    if (status !== 200) assert.deepEqual(Object.keys(result), ['message'])
+    return result
+  }
+  function tab(job, hot = [], token = crypto.randomUUID().replaceAll('-', '')) {
+    const hero = { job, hot, name: '모험가', lv: 26, power: 100, armor: 30, ranks: [5, 5] }
+    const send = (op, code, fields = {}, status) => post({ token, op, code, ...fields }, status)
+    return {
+      token, hero, send,
+      create: () => send('create', undefined, { hero }),
+      join: (code, status) => send('join', code, { hero }, status),
+      poll: (code, fields, status) => send('poll', code, fields, status)
+    }
+  }
+  return { post, tab, advance(ms) { now += ms } }
+}
+
+test('each browser keeps its identity when joining again and sees only its room', async t => {
+  const { post, tab } = fixture(t)
+  const host = tab('warrior'), guest = tab('archer'), other = tab('rogue')
+  const room = await host.create(), separate = await other.create()
+  const { code } = room
+  assert.match(code, /^[A-Z0-9]{8}$/)
+  assert.notEqual(code, separate.code)
+  assert.equal(room.host, room.id)
+  await post({ op: 'join', code, hero: guest.hero }, 400)
+  await post({ op: 'join', code, hero: guest.hero, token: 'invalid' }, 400)
+  await tab('unknown').join(code, 400)
+  await other.poll(code, {}, 403)
+  await host.poll(separate.code, {}, 403)
+  const guestView = await guest.join(code)
+  const reconnected = await tab('archer', [], guest.token).join(code)
+  assert.equal(reconnected.id, guestView.id)
+  assert.notEqual(guestView.id, room.id)
+  assert.deepEqual(reconnected.members.map(m => m.id), [room.id, guestView.id])
+  assert.deepEqual((await host.poll(code)).members, guestView.members)
+  assert.deepEqual((await other.poll(separate.code)).members, separate.members)
+  for (const client of [host, guest]) assert.ok(!JSON.stringify(guestView).includes(client.token))
+})
+
+test('five distinct slots, restricted leader actions and explicit departures', async t => {
+  const { tab } = fixture(t)
+  const host = tab('warrior'), extra = tab('mage')
+  const { code } = await host.create()
+  await host.send('start', code, { zone: 1 }, 400)
+  const guests = ['mage', 'archer', 'rogue', 'guardian'].map(job => tab(job))
+  await Promise.all(guests.map(g => g.join(code)))
+  const full = await host.poll(code)
+  assert.equal(full.members.length, 5)
+  assert.equal(new Set(full.members.map(m => m.id)).size, 5)
+  await extra.join(code, 400)
+  await guests[0].send('zone', code, { zone: 5 }, 400)
+  await guests[0].send('start', code, { zone: 5 }, 400)
+  assert.equal((await host.poll(code)).zone, 0)
+  await host.send('zone', code, { zone: 2 })
+  assert.equal((await guests[0].poll(code)).zone, 2)
+  await host.send('leave', code)
+  await host.poll(code, {}, 403)
+  const remaining = await guests[0].poll(code)
+  assert.equal(remaining.host, full.members[1].id)
+  assert.equal((await extra.join(code)).members.length, 5)
+  for (const guest of guests) await guest.send('leave', code)
+  await extra.send('leave', code)
+  await extra.poll(code, {}, 404)
+})
+
+test('in-flight joins, class restrictions, stale inputs and missing host', async t => {
+  const { tab, advance } = fixture(t)
+  const host = tab('guardian', ['brace', 'comet']), guest = tab('rogue', ['ambush', 'finisher'])
+  guest.hero.lv = 4
+  const { code } = await host.create()
+  const { id } = await guest.join(code)
+  const start = await host.send('start', code, { zone: 6 })
+  const { round, game } = start
+  assert.equal(game.zone, 6)
+  assert.deepEqual(game.players.map(p => p.ranks), [[5, 0], [5, 0]])
+  await tab('mage').join(code, 400)
+  assert.equal((await guest.join(code)).id, id)
+  await host.send('zone', code, { zone: 0 }, 400)
+  await host.send('reset', code, { round }, 400)
+  await host.poll(code, { round, seq: 4, input: { x: 1 } })
+  await host.poll(code, { round, seq: 3, input: { x: -1 } })
+  await guest.poll(code, { round, seq: 1, input: { x: -1 } })
+  advance(150)
+  const shared = await guest.poll(code)
+  assert.ok(shared.game.players[0].x > game.players[0].x)
+  assert.ok(shared.game.players[1].x < game.players[1].x)
+  assert.deepEqual((await host.poll(code)).game, shared.game)
+  advance(30000)
+  await guest.poll(code)
+  advance(16000)
+  const solo = await guest.poll(code)
+  assert.equal(solo.host, id)
+  assert.deepEqual(solo.members.map(m => m.id), [id])
+  assert.deepEqual(solo.game.players.map(p => p.id), [id])
+  await host.poll(code, {}, 403)
+  advance(61000)
+  await guest.poll(code, {}, 404)
+})
+
+// Send ordinary controls to the worker. The test never edits a room or a foe.
+function controls(game, index) {
+  const p = game.players[index]
+  const distance = o => Math.hypot(o.x - p.x, o.y - p.y)
+  const ally = game.players[1 - index]
+  const enemy = game.foes.reduce((best, e) => !best || distance(e) < distance(best) ? e : best, null)
+  const target = ally.hp ? enemy : ally
+  const move = target && distance(target) > (target === ally ? 68 : 300)
+  const heal = game.players.some(o => o.hp > 0 && o.hp < .65 * o.max)
+  return {
+    x: move ? target.x - p.x : 0, y: move ? target.y - p.y : 0,
+    attack: true, potion: p.hp < .4 * p.max,
+    q: p.job === 'mage' ? heal : !!enemy, r: !!enemy
+  }
+}
+
+test('two active players share all four waves, rewards and a fresh rematch', async t => {
+  const { tab, advance } = fixture(t)
+  const host = tab('mage', ['bloom', 'comet']), guest = tab('archer', ['volley', 'rain'])
+  const { code } = await host.create()
+  await guest.join(code)
+  let { game, round } = await host.send('start', code, { zone: 0 })
+  const waves = new Set(), bosses = new Set()
+  for (let seq = 0; seq < 1000 && game.phase === 'fight'; seq++) {
+    waves.add(game.wave)
+    for (const foe of game.foes) if (foe.big) bosses.add(foe.big)
+    await host.poll(code, { round, seq, input: controls(game, 0) })
+    await guest.poll(code, { round, seq, input: controls(game, 1) })
+    advance(250)
+    game = (await host.poll(code)).game
+  }
+  assert.equal(game.phase, 'win', 'phase at ' + game.time + 's, wave ' + game.wave)
+  assert.deepEqual([...waves], [1, 2, 3, 4])
+  assert.deepEqual([...bosses], [2, 3])
+  assert.ok(game.kills > 2 && game.players.every(p => p.damage > 0))
+  for (const client of [host, guest]) {
+    const view = await client.poll(code)
+    assert.deepEqual(view.game, game)
+    assert.deepEqual(view.reward, { round, zone: 0, job: client.hero.job })
+    assert.deepEqual((await client.poll(code)).reward, view.reward)
+  }
+  await guest.send('reset', code, { round }, 400)
+  await host.send('reset', code, { round: 'old' }, 400)
+  assert.equal((await host.send('reset', code, { round })).game, null)
+  const next = await host.send('start', code, { zone: 1 })
+  assert.notEqual(next.round, round)
+  assert.equal(next.game.zone, 1)
+  assert.equal(next.game.wave, 1)
+  assert.equal(next.game.kills, 0)
+  await guest.poll(code, { round, seq: 12345, input: { x: -1 } })
+  advance(150)
+  assert.equal((await host.poll(code)).game.players[1].x, next.game.players[1].x)
+})
+
+test('an idle party loses together without earning a reward', async t => {
+  const { tab, advance } = fixture(t)
+  const host = tab('rogue'), guest = tab('warrior')
+  const { code } = await host.create()
+  await guest.join(code)
+  let view = await host.send('start', code, { zone: 6 })
+  for (let i = 0; i < 180 && view.game.phase === 'fight'; i++) {
+    advance(500)
+    view = await host.poll(code)
+    await guest.poll(code)
+  }
+  assert.equal(view.game.phase, 'lose')
+  assert.ok(view.game.players.every(p => !p.hp))
+  const other = await guest.poll(code)
+  assert.equal(other.game.phase, 'lose')
+  assert.equal(view.reward, undefined)
+  assert.equal(other.reward, undefined)
+})
+
+test('a guardian can stand beside a fallen ally to revive them', async t => {
+  const { tab, advance } = fixture(t)
+  const mage = tab('mage'), guardian = tab('guardian', ['brace', 'rally'])
+  mage.hero.lv = 1
+  mage.hero.armor = 0
+  const { code } = await mage.create()
+  await guardian.join(code)
+  let { game, round } = await mage.send('start', code, { zone: 0 })
+  let down = false, aiding = false
+  for (let seq = 0; seq < 160 && game.phase === 'fight'; seq++) {
+    const [ally, tank] = game.players
+    if (!ally.hp) down = true
+    if (ally.revive > 0) aiding = true
+    if (down && ally.hp) break
+    const dx = ally.x - tank.x, dy = ally.y - tank.y
+    const move = Math.hypot(dx, dy) > 55
+    const input = { x: move ? dx : 0, y: move ? dy : 0, q: true, potion: tank.hp < tank.max * .6 }
+    await guardian.poll(code, { round, seq, input })
+    advance(250)
+    game = (await mage.poll(code)).game
+  }
+  assert.ok(down && aiding)
+  assert.equal(game.phase, 'fight')
+  assert.ok(game.players.every(p => p.hp > 0))
+  assert.deepEqual((await guardian.poll(code)).game, game)
+})
+test('story waits for readers and lets both players clear the forest and enter camp together',async t=>{
+ const {tab,advance}=fixture(t)
+ const h=tab('mage',['nova','bolt']),b=tab('archer',['volley','pierce'])
+ for(const u of [h,b])Object.assign(u.hero,{lv:1,power:10,armor:0,ranks:[1,0]})
+ const {code}=await h.send('create',null,{hero:h.hero,kind:'story'})
+ const {id}=await b.join(code)
+ let v=await h.send('start',code,{kind:'story',compact:true}),round=v.round
+ assert.equal(v.game.scene,0)
+ assert.equal(v.game.area,7)
+ await h.send('read',code,{round,scene:0})
+ advance(1200)
+ assert.equal((await h.poll(code)).game.time,0)
+ v=await b.send('read',code,{round,scene:0})
+ assert.equal(v.game.scene,-1)
+ let seq=0
+ async function turn(action,other){
+  ++seq
+  const common={compact:true,round,seq}
+  await b.poll(code,{...common,input:other})
+  await h.poll(code,{...common,input:action})
+  advance(110)
+  v=await h.poll(code,{compact:true})
+ }
+ for(let j=0;j<400&&v.game.foes.length;j++){
+  const a={attack:true,q:j%7===0,potion:j%20===0}
+  await turn(a,a)
+ }
+ assert.equal(v.game.kills,3)
+ assert.equal(v.game.done[7],true)
+ for(const a of v.game.players)assert.equal(a.lv,2)
+ for(let j=0;j<55&&v.game.area===7;j++){
+  const a=v.game.players[0],d=Math.hypot(a.x-850,a.y-250)
+  await turn(d<120?{tap:true,attack:true}:{x:(850-a.x)/d,y:(250-a.y)/d},{y:-.45})
+ }
+ assert.equal(v.game.area,4)
+ assert.equal(v.checkpoint.at,4)
+ const update=await b.poll(code,{compact:true,stamp:v.stamp,mapKey:round+'-4'})
+ assert.equal(update.game.area,4);assert.equal(update.game.rocks,undefined)
+ assert.equal(update.checkpoint,undefined);assert.equal(update.award.xp,v.award.xp)
+ assert.equal(update.game.players[1].id,id)
+ await b.send('camp',code,{round},400)
+ const lobby=await h.send('camp',code,{round})
+ assert.equal(lobby.checkpoint.at,4);assert.deepEqual(lobby.members.map(m=>m.lv),[2,2])
+ const resumed=await h.send('start',code,{kind:'story',checkpoint:lobby.checkpoint})
+ assert.equal(resumed.game.scene,-1);assert.equal(resumed.game.area,4)
+ assert.ok(resumed.game.done[7]);assert.equal(resumed.game.players[0].loot.xp,0)
+})
+test('only leader commits branch, prior scene replies cannot skip another chapter',async t=>{
+ const {tab}=fixture(t),a=tab('warrior'),b=tab('mage')
+ const {code}=await a.create();await b.join(code)
+ const {game,round}=await a.send('start',code,{kind:'story',checkpoint:{at:19,done:{19:true}}})
+ assert.equal(game.scene,5)
+ assert.equal((await b.send('read',code,{round,scene:5,sound:'knock'})).game.sound,'')
+ const {game:g}=await a.send('read',code,{round,scene:5,sound:'song'})
+ assert.equal(g.sound,'song');assert.equal(g.scene,-1)
+ const result=await a.send('read',code,{round,scene:5,sound:'knock'})
+ assert.equal(result.game.sound,'song')
+})
+test('between-poll taps survive high latency, duplicate input and release do not move twice',async t=>{
+ const {tab,advance}=fixture(t),a=tab('warrior',['spin','rush']),b=tab('mage',['nova','bolt'])
+ const {code}=await a.create();await b.join(code)
+ const {game,round}=await a.send('start',code,{kind:'story',checkpoint:{at:4,seen:{0:true}}})
+ const y=game.players[0].y
+ let seq=0
+ const send=(seconds,number=++seq)=>a.poll(code,{round,compact:true,area:4,seq:number,input:{x:0,y:0,travel:{epoch:1,x:0,y:-seconds}}})
+ await send(0);advance(380)
+ let v=await send(.09)
+ assert.ok(Math.abs(v.game.players[0].y-y+27.45)<.001)
+ advance(450);v=await send(.09,seq)
+ assert.ok(Math.abs(v.game.players[0].y-y+27.45)<.001)
+ advance(80);v=await send(.09)
+ assert.ok(Math.abs(v.game.players[0].y-y+27.45)<.001)
+ v=await send(700)
+ assert.ok(y-v.game.players[0].y<280)
+})
