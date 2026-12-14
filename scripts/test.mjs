@@ -1,3 +1,4 @@
+import {testSummonParty} from "./summon-party.mjs"
 import { testFourParty } from './four-party.mjs'
 import { createContext, runInContext } from 'node:vm'
 import assert from 'node:assert/strict'
@@ -6,7 +7,7 @@ import { test } from 'node:test'
 import { database } from './database.mjs'
 
 // Use the same worker composition as build.mjs, without packaging any game assets.
-const source = ['const files = {};', ...['raid', 'campaign', 'api'].map(name =>
+const source = ['const files = {};', readFileSync('public/bond.js','utf8'), ...['raid', 'campaign', 'api'].map(name =>
   readFileSync('worker/' + name + '.js', 'utf8'))].join('\n')
 const { default: site } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 
@@ -312,7 +313,7 @@ function solo(job, lv = 5) {
   sounds:{unlock(){},fx(){}},img(){},initHeroes(){},requestAnimationFrame(){},
   performance,updateHud(){},localStorage:{setItem(){}}
  })
- for(const name of ['game','battle','control']){
+ for(const name of ['bond','game','battle','control']){
   runInContext(readFileSync('public/'+name+'.js','utf8'),env,{filename:name+'.js'})
  }
  const {hero,joy,save,step}=runInContext(`
@@ -325,7 +326,7 @@ function solo(job, lv = 5) {
   pointerId,button:0,clientX:85,clientY:50,isPrimary:pointerId===1,pointerType:'touch',preventDefault(){}
  })
  const key=code=>handlers.keydown({code,preventDefault(){}})
- return {hero,joy,save,down,key,element,bind:env.bindSkill,sync:env.syncSkills,reset:env.resetInput,step(n=1){while(n-->0)step()}}
+ return {hero,joy,save,down,key,element,earn:env.earn,bind:env.bindSkill,sync:env.syncSkills,reset:env.resetInput,step(n=1){while(n-->0)step()}}
 }
 
 test('solo: second touch casts immediately, third touch drinks without stealing the stick',()=>{
@@ -390,8 +391,8 @@ test('party: movement and both skills survive a dodge, a brief lock and repeated
  assert.ok(done.mp>=66 && done.mp<70)
 })
 
-test('solo: all five classes can cast while moving and holding attack',()=>{
- for(const [job,skill] of Object.entries({warrior:'spin',mage:'nova',archer:'focus',rogue:'flurry',guardian:'brace'})){
+test('solo: all six classes can cast while moving and holding attack',()=>{
+ for(const [job,skill] of Object.entries({warrior:'spin',mage:'nova',archer:'focus',rogue:'flurry',guardian:'brace',summoner:'pactWard'})){
   const {hero,save,step,down}=solo(job,18)
   save.hot[1]=skill
   down('stick',1);down('slash',2);step()
@@ -435,4 +436,38 @@ test('solo: four keyboard and touch skills cast while moving, with an independen
   assert.equal(save.items.potion,3)
   assert.equal(Object.keys(hero.timers).length,4)
  }
+})
+
+testSummonParty(test,assert,fixture)
+
+test('solo: Seobi starts with a wolf, reaches the summit once, can reassign Hong',()=>{
+ const novice=solo('summoner',1)
+ novice.down('stick',1);novice.down('cast0',2);novice.step(5)
+ assert.equal(novice.hero.spirits[0].kind,'wolf')
+ assert.equal(novice.save.spells.hong,0)
+ const {hero,save,earn,bind,sync,down,step}=solo('summoner',99)
+ assert.equal(bind(save,'hong',3),false)
+ earn(1663,0);assert.equal(save.lv,99)
+ earn(1,0);assert.equal(save.lv,100)
+ assert.equal(save.hot[3],'hong')
+ assert.equal(save.spells.hong,1)
+ down('stick',1);down('cast3',2);step(5)
+ assert.equal(hero.spirits[0].kind,'hong')
+ assert.ok(hero.walk&&hero.timers.hong>31)
+ earn(50000,7);assert.equal(save.lv,100);assert.equal(save.xp,0);assert.equal(save.gold,7)
+ assert.ok(bind(save,'pactMend',3))
+ assert.equal(sync(JSON.parse(JSON.stringify(save))).hot[3],'pactMend')
+ const mage=solo('mage',100)
+ assert.equal(mage.bind(mage.save,'hong',3),false)
+})
+
+test('Hong follows, attacks nearby targets, stuns every third strike and expires',()=>{
+ const bond=runInContext(readFileSync('public/bond.js','utf8')+'\nbond',createContext({}))
+ const p={x:300,y:500,dir:0,hp:100},target={x:500,y:500,hp:100},hits=[]
+ bond.cast(p,'hong',1);bond.cast(p,'hong',1);assert.equal(p.spirits.length,1)
+ for(let i=0;i<2201;i++)bond.step(p,[target],.01,(a,t,r,d,s)=>hits.push({r,d,s}))
+ assert.ok(hits.length>20)
+ assert.ok(hits[2].r>hits[0].r&&hits[2].d>hits[0].d)
+ assert.ok(hits.every(({s},i)=>!!s===(i%3===2)))
+ assert.equal(p.spirits.length,0)
 })

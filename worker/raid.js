@@ -48,6 +48,7 @@ const raid=(()=>{
     mage:[135,.435,['nova',22,5.5,1],['bolt',24,4.5,2],['dash',18,3.8,5],['bloom',32,14,9],['inferno',36,8,13],['comet',48,11,18]],
     archer:[145,.34,['volley',17,3.8,2],['pierce',20,5,4],['retreat',16,5,7],['snare',24,7,10],['focus',24,13,14],['rain',38,10,18]],
     rogue:[150,.255,['flurry',16,3,2],['ambush',19,4.5,4],['venom',21,10,7],['shuriken',26,7,10],['evasion',20,12,14],['finisher',35,8,18]],
+    summoner:[140,.4,...bond.skills],
     guardian:[199,.395,['bash',16,4,2],['brace',18,10,4],['tackle',20,5,7],['rally',28,15,10],['deflect',20,6,14],['judgment',36,9,18]]
   };
   const abilities={};
@@ -222,11 +223,12 @@ const raid=(()=>{
       pulse(s,p,205,'#ffd480','spin');
       return
     }
-    const reduction=p.shield>0?.55:p.job==='warrior'&&p.buff>0?.8:1;
+    const reduction=(p.shield>0||p.pactWard>0)?.55:p.job==='warrior'&&p.buff>0?.8:1;
     p.hp=max(0,p.hp-round(damage*reduction));
     p.hurt=.24;p.inv=.65;
     if(web)p.snare=1.25;
     if(!p.hp){
+      if(p.job==='summoner'){p.spirits=[];p.pactWard=p.pactHunt=0}
       p.pendingSkill=null;p.walk=false;p.roll=p.spin=p.sw=p.guard=p.shield=p.buff=p.parry=p.inv=0;
       pulse(s,p,107,'#fc6878');
     }
@@ -235,11 +237,11 @@ const raid=(()=>{
     if(s.shots.length>=86)return;
     const arrow=p.job==='archer',speed=arrow?930:charged?785:705;
     s.shots.push({id:++s.serial,x:p.x,y:p.y,a,speed,life:(spread?775:660)/speed,
-      owner:p.slot,track:arrow?0:target?.id||0,damage,charged,friendly:true,arrow,web:false})
+      owner:p.slot,track:arrow?0:target?.id||0,damage,charged,friendly:true,arrow,talisman:p.job==='summoner'||undefined,web:false})
   }
   const strength=p=>p.atk*(p.job==='warrior'&&p.buff>0?p.fury:1);
   function basic(s,p){
-    const mage=p.job==='mage',bow=p.job==='archer',ranged=mage||bow;
+    const mage=p.job==='mage',bow=p.job==='archer',ranged=mage||bow||p.job==='summoner';
     const e=nearest(s,p,ranged?615:206);
     if(e)p.dir=angle(p,e);
     p.combo=p.chain>0?p.combo%3+1:1;p.chain=.92;p.sw=.25;
@@ -271,7 +273,7 @@ const raid=(()=>{
   }
   function cast(s,p,i){
     const k=p.hot[i],lv=p.ranks[i],skill=abilities[k];
-    if(!lv||p.timers[i]>0||p.mp<skill.cost)return;
+    if(!lv||skill?.job!==p.job||p.lv<skill.lv||p.timers[i]>0||p.mp<skill.cost)return;
     // A press is present only in the first simulation step of a network update.
     const wait=max(p.roll,p.lock,p.spin);
     if(wait>0){
@@ -286,6 +288,14 @@ const raid=(()=>{
     if(k==='shuriken'&&(!target||distance(p,target)>420))return;
     if(k==='bloom'&&!s.players.some(o=>o.hp>0&&o.hp<o.max))return;
     p.timers[i]=skill.cd;p.mp-=skill.cost;p.lock=.3;
+    if(p.job==='summoner'){
+      bond.cast(p,k,lv);
+      if(k==='pactMend'){
+        for(const ally of s.players)if(distance(p,ally)<=360)heal(s,ally,.14+.025*lv);
+      }
+      pulse(s,p,k==='hong'?202:109,k==='hong'?'#ff6555':'#77ecd3','ring',.45);
+      return
+    }
     const d=strength(p)*(1.56+.44*lv);
     const a=target?angle(p,target):p.dir;
     p.dir=a;
@@ -437,7 +447,7 @@ const raid=(()=>{
     if(p.hp<=0)return;
     const dx=num(input?.x,-1,1),dy=num(input?.y,-1,1),len=hypot(dx,dy);
     p.walk=len>.03;
-    p.mp=min(p.maxMp,p.mp+(p.job==='mage'?7:2.6)*dt);
+    p.mp=min(p.maxMp,p.mp+(p.job==='mage'?7:p.job==='summoner'?3:2.6)*dt);
     if(input?.potion&&!p.pot&&p.potions>0&&p.hp<p.max){p.pot=6;--p.potions;heal(s,p,.32)}
     if(input?.roll&&p.stam>=32&&!p.roll){
       p.stam-=32;p.roll=.26;p.sw=p.spin=p.parry=0;p.cd=.22;
@@ -481,7 +491,7 @@ const raid=(()=>{
       if(s.campaign&&s.field&&cost>1180)continue;
       if(backline){
         if(p.slot===(e.turn+e.id)%s.players.length)cost-=310;
-        if(p.job==='mage'||p.job==='archer')cost-=75;
+        if(p.job==='mage'||p.job==='archer'||p.job==='summoner')cost-=75;
         cost-=85*(1-p.hp/p.max);
       }
       if(p.job==='guardian'&&p.shield>0)cost-=325;
@@ -656,7 +666,8 @@ const raid=(()=>{
       for(const e of s.foes){
         if(e.hp<=0||distance(b,e)>e.r+14)continue;
         hit(s,p,e,b.damage);
-        if(b.arrow)p.mp=min(p.maxMp,p.mp+6);
+        if(b.talisman)p.mp=min(p.maxMp,p.mp+5);
+        else if(b.arrow)p.mp=min(p.maxMp,p.mp+6);
         return false
       }
     }else{
@@ -709,7 +720,16 @@ const raid=(()=>{
     if(s.phase!=='fight'||dt<=0)return;
     s.time+=dt;
     effectsTurn(s,dt);
-    for(const p of s.players)heroTurn(s,p,inputs?.[p.id],dt);
+    for(const p of s.players){
+      heroTurn(s,p,inputs?.[p.id],dt);
+      // Companions remain active through dodges, and their durations tick between waves.
+      if(p.job==='summoner'&&p.hp>0)bond.step(p,s.foes,dt,(spirit,target,radius,multiplier,stun)=>{
+        circleHit(s,p,target,radius,strength(p)*multiplier,stun);
+        const kind=spirit.kind;
+        if(kind==='raven')pulse(s,spirit,14,'#c0aaff','bolt',.19,target);
+        pulse(s,target,max(40,radius),kind==='hong'?'#ff7159':kind==='raven'?'#bf9eff':'#6af5df',kind==='hong'?'spin':'ring',.27)
+      })
+    }
     if(!s.campaign&&s.rest>0){
       s.rest=max(0,s.rest-dt);
       if(!s.rest){s.wave++;spawnWave(s)}

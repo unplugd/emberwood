@@ -56,22 +56,35 @@ const skills={
  deflect:['흘려치기',20,6,'적의 공격을 흘려 피해를 막고 주위를 반격하며 투지 20을 얻는다.',14],
  judgment:['심판의 망치',36,9,'전투 망치로 땅을 내려쳐 넓은 범위의 적을 기절시킨다.',18]
 };
+const summonSkills={
+ callWolf:['달빛 늑대','18초 동안 적을 추적하고 물어뜯는 늑대를 부른다.'],
+ pactWard:['수호의 매듭','방울을 울려 4초 이상 받는 피해를 45% 줄인다.'],
+ callRaven:['밤까마귀','20초 동안 하늘에서 적 무리를 덮치는 까마귀를 부른다.'],
+ pactMend:['치유의 종','자신과 가까운 파티원의 체력을 회복한다. 강화할수록 회복량이 늘어난다.'],
+ pactHunt:['사냥의 북','6초 이상 모든 소환수의 공격 속도를 45% 높인다.'],
+ hong:['홍이장군','붉은 갑옷의 장군이 22초간 함께 싸운다. 세 번째 공격마다 넓은 범위의 적을 기절시킨다.']
+};
+for(const [key,cost,cd,level] of bond.skills){
+ const [name,desc]=summonSkills[key];skills[key]=[name,cost,cd,desc,level]
+}
 const disciplines={
  warrior:['spin','rush','parry','quake','roar','execution'],
  mage:['nova','bolt','dash','bloom','inferno','comet'],
  archer:['volley','pierce','retreat','snare','focus','rain'],
  rogue:['flurry','ambush','venom','shuriken','evasion','finisher'],
- guardian:['bash','brace','tackle','rally','deflect','judgment']
+ guardian:['bash','brace','tackle','rally','deflect','judgment'],
+ summoner:bond.skills.map(a=>a[0])
 };
 const jobStats={
  warrior:{name:'전사 카일',hp:104,growth:7,interval:.34,reach:100,power:1},
  mage:{name:'마법사 유나',hp:86,growth:6,interval:.435},
  archer:{name:'궁수 린',hp:92,growth:6,interval:.34},
  rogue:{name:'도적 시온',hp:94,growth:7,interval:.255,reach:84,power:.78},
- guardian:{name:'수호기사 레온',hp:120,growth:8,interval:.395,reach:106,power:1.08}
+ guardian:{name:'수호기사 레온',hp:120,growth:8,interval:.395,reach:106,power:1.08},
+ summoner:{name:'소환사 서비',hp:90,growth:6,interval:.4}
 };
-const isMage=()=>save?.job==='mage',isRanged=()=>isMage()||save?.job==='archer';
-const jobName=()=>jobStats[save?.job||'warrior'].name,resource=()=>isMage()?'마나':'투지';
+const isMage=()=>save?.job==='mage',isSummoner=()=>save?.job==='summoner',isRanged=()=>isMage()||isSummoner()||save?.job==='archer';
+const jobName=()=>jobStats[save?.job||'warrior'].name,resource=()=>isMage()?'마나':isSummoner()?'공명':'투지';
 const currentSkills=()=>disciplines[save.job],canUse=k=>currentSkills().includes(k)&&lvl()>=skills[k][4]&&save.spells[k]>0;
 const arms=['sword','sabre','katana','frostblade','flameblade','sundering'];
 // Shared item IDs keep older upgrade, loot and shop records intact.
@@ -79,14 +92,15 @@ const armNames={
  mage:['여행자의 지팡이','바람의 지팡이','해일의 홀','서리의 지팡이','홍염의 홀','별을 부르는 지팡이'],
  archer:['사냥꾼의 활','까마귀 활','심해의 장궁','서리 가시활','잿불 장궁','월식을 꿰뚫는 활'],
  rogue:['낡은 쌍검','까마귀 발톱','해무의 비수','서리 송곳니','혈화 쌍검','밤을 찢는 쌍검'],
+ summoner:['길잡이 방울','바람의 방울','산호 요령','설원의 은령','불꽃 요령','망자의 금령'],
  guardian:['파수꾼의 방패','흑철 방패','심해의 방벽','서리 문장 방패','잿빛 성벽','망자의 왕실 방패']
 };
 function gearName(k){return armNames[save?.job]?.[arms.indexOf(k)]||gears[k][0]}
 function gearDesc(k){
  if(k==='robe')return resource()+' 재생 속도 +50%';
  if(!arms.includes(k)||save.job==='warrior')return gears[k][3];
- const basic={mage:'마법 미사일을 쏜다.',archer:'먼 거리에서 화살을 쏜다.',rogue:'쌍검으로 빠르게 벤다.',guardian:'방패를 들고 망치로 내리친다.'};
- const hit={mage:'미사일',archer:'화살',rogue:'베기',guardian:'타격'}[save.job];
+ const basic={summoner:'부적을 던져 공명을 모은다.',mage:'마법 미사일을 쏜다.',archer:'먼 거리에서 화살을 쏜다.',rogue:'쌍검으로 빠르게 벤다.',guardian:'방패를 들고 망치로 내리친다.'};
+ const hit={summoner:'부적',mage:'미사일',archer:'화살',rogue:'베기',guardian:'타격'}[save.job];
  return [basic[save.job],'세 번째 '+hit+' 피해 증가','치명타 확률 +12%','명중 시 적의 이동 속도를 늦춘다.','세 번째 '+hit+' 피해 증가','강화 '+hit+' · 치명타 확률 +15%'][arms.indexOf(k)]
 }
 const skillKeys=['Q','R','E','X'],quickKeys=[...skillKeys,'F'];
@@ -97,14 +111,17 @@ function bindSkill(s,k,i){
  s.hot[i]=k;
  return true
 }
+function atSummit(s){return s.job==='summoner'&&s.lv>=100}
 function syncSkills(s){
- const list=disciplines[s.job];
+ const list=disciplines[s.job],learnHong=atSummit(s)&&!s.spells?.hong;
+ if(atSummit(s)){s.lv=100;s.xp=0}
  s.spells=Object.fromEntries(list.map(k=>[k,s.lv>=skills[k][4]?clamp(s.spells?.[k]||1,1,5):0]));
  // Preserve assigned slots first, including custom two-slot saves.
  const old=s.hot||[];
  const slots=skillKeys.map((_,i)=>list.includes(old[i])&&old.indexOf(old[i])===i?old[i]:null);
  const unused=list.filter(k=>!slots.includes(k));
  s.hot=slots.map(k=>k||unused.shift());
+ if(learnHong)bindSkill(s,'hong',3);
  return s
 }
 function adaptSave(s,job){
@@ -149,9 +166,9 @@ function persist(){
  try{localStorage.setItem(saveKey(save.job),JSON.stringify(save));writeOK=true}catch{writeOK=false;if(!missedSave){msg('저장 공간을 사용할 수 없습니다.',4);missedSave=true}}
 }
 function earn(x,g){
- save.gold+=g;save.xp+=x;
+ save.gold+=g;if(atSummit(save))return;save.xp+=x;
  while(save.xp>=need()){save.xp-=need();save.lv++;save.points++;syncSkills(save);p.hp=min(life(),p.hp+round(life()*.24));p.mp=min(mana(),p.mp+35);fx('level');const k=currentSkills().find(k=>skills[k][4]===lvl());
- if(k){p.learn=skills[k][0]+' 습득'+(save.hot.includes(k)?' · '+(touch?'바로 사용 가능':skillKeys[save.hot.indexOf(k)]):' · 스킬 메뉴에서 장착');p.learnTime=4}
+ if(k){p.learn=skills[k][0]+' 습득'+(save.hot.includes(k)?' · '+(touch?'바로 사용 가능':skillKeys[save.hot.indexOf(k)]):' · 스킬 메뉴에서 장착');p.learnTime=4;if(k==='hong'){p.learn='최고 레벨 달성 · 홍이장군 습득 · X';p.learnTime=6;fx('hong')}}
  msg('레벨 '+lvl()+' 달성 · 스킬 포인트 +1');burst(p.x,p.y-35,'#66fff3',24)}
 }
 function give(k,n=1){
@@ -249,8 +266,13 @@ async function enter(i,how='walk'){
  let y=back?back.y+(back.d==='N'?154:back.d==='S'?-154:0):field?my+335:710;
  if(i===7&&!back){x=815;y=570}
  if(field&&!back&&slot===4)y=my+195;
- p={x,y,dir:back?.d==='N'||!back&&i===7?PI/2:-PI/2,hp:life(),mp:isMage()?mana():55,stam:100,roll:0,cd:0,sw:0,inv:0,hurt:0,vx:0,vy:0,walk:false,combo:0,chain:0,hit:new Set(),timers:{},pot:0};
- if(old&&['walk','warp'].includes(how)){p.hp=clamp(old.hp,1,life());p.mp=clamp(old.mp,0,mana());p.timers=old.timers;p.pot=old.pot}
+ p={x,y,dir:back?.d==='N'||!back&&i===7?PI/2:-PI/2,hp:life(),mp:isMage()||isSummoner()?mana():55,stam:100,roll:0,cd:0,sw:0,inv:0,hurt:0,vx:0,vy:0,walk:false,combo:0,chain:0,hit:new Set(),timers:{},pot:0};
+ if(old&&['walk','warp'].includes(how)){p.hp=clamp(old.hp,1,life());p.mp=clamp(old.mp,0,mana());p.timers=old.timers;p.pot=old.pot;
+  if(isSummoner()){
+   p.pactWard=old.pactWard;p.pactHunt=old.pactHunt;
+   p.spirits=(old.spirits||[]).map(a=>({...a,x:x+bond.specs[a.kind].dx,y:y+bond.specs[a.kind].dy,attack:0}))
+  }
+ }
  if(field)populateField(mx,my);else populateArena();wakeWave();
  if(field){
  let safe=[{x:mx,y:my+335,r:130},{x:mx,y:my,r:295},...spawnZones,...props.filter(o=>o.type!=='drop').map(o=>({x:o.x,y:o.y,r:125}))];

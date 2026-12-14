@@ -106,3 +106,9 @@
  #loadout{grid-template-columns:minmax(0,1fr);gap:4px}
  #party #loadout select{min-height:40px;padding-inline:8px}
 }
+
+@media(max-width:520px){
+ #party .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #party .pick button{display:grid;grid-template-columns:auto 1fr;align-items:center;padding:6px 4px}
+ #party .pick img{width:27px;grid-row:span 2;margin:0}
+}

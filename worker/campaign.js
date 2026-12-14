@@ -74,7 +74,13 @@ function grant(g,xp=0,gold=0,shard=0,item=''){
     if(ability?.job===p.job&&p.lv>=ability.lv)p.ranks[j]=max(1,p.ranks[j])
    }
   }
-  if(before!==p.lv)gains.push(p.name+' Lv.'+p.lv)
+  if(p.lv===100)p.xp=0
+  // Equip once on level-up. A subsequent gate or save must retain a custom layout.
+  if(before<100&&p.lv===100&&p.job==='summoner'&&!p.hot.includes('hong')){
+   p.hot[3]='hong';p.ranks[3]=1;p.timers[3]=0
+   if(p.pendingSkill?.i===3)p.pendingSkill=null
+   gains.push(p.name+' Lv.100 · 홍이장군 X 장착')
+  }else if(before!==p.lv)gains.push(p.name+' Lv.'+p.lv)
  }
  if(gains.length)note(g,'성장 · '+gains.join(' / '))
 }
@@ -118,6 +124,7 @@ function enter(g,i){
    hp:max(1,round((p.hp/p.max)*data.max)),mp:min(data.maxMp,p.mp),inv:1.3,damage:p.damage,potions:p.potions,pot:p.pot,timers:p.timers,
    loot:p.loot,xp:p.xp,prompt:'',lastTap:g.time-.75})
   Object.assign(p,data)
+  for(const spirit of p.spirits||[]){spirit.x=p.x;spirit.y=p.y}
  })
  const prop=(type,x,y,id)=>g.props.push({x,y,type,id:i+':'+id})
  const chest=(x,y,k=0)=>prop('chest',x,y,k)
@@ -367,7 +374,7 @@ function start(players,cp){
  const c=clean(cp),z=floor(c.at/9)
  const g={...c,campaign:true,area:-1,phase:'fight',time:0,serial:0,kills:0,misses:{},players:players.slice(0,5).map((a,j)=>{
   const p=raid.player(a,j,players.length,z)
-  p.xp=min(79+16*p.lv,max(0,a.xp|0));p.loot={xp:0,gold:0,shard:0,items:[]}
+  p.xp=p.lv===100?0:min(79+16*p.lv,max(0,a.xp|0));p.loot={xp:0,gold:0,shard:0,items:[]}
   return p
  })}
  enter(g,c.at)

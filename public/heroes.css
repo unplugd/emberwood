@@ -12,11 +12,12 @@
 .subtitle:before,.subtitle:after{content:"";transform:rotate(45deg);width:7px;height:7px;background:linear-gradient(120deg,#ff8b84,#af0f25);border:1px solid #ffaf93;box-shadow:0 0 11px #ff0d2e}
 .selectNote{font-size:clamp(15px,1.78vh,19px);text-shadow:0 1px 3px black,0 0 6px #000,0 2px 14px #000;background:radial-gradient(ellipse,#09091085,transparent 74%);gap:12px}
 .selectNote span{font-size:.86em;font-weight:500;color:#e3dad7;border-left:1px solid #dbbdad9e;padding-left:12px;line-height:1.1}
-.roster{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1.3vw,20px)}
+.roster{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(10px,1.3vw,20px)}
 .lead{--hue:#ffac85;--glow:#9c392d7a;position:relative;isolation:isolate;flex-direction:column;min-width:0;padding:clamp(8px,1.35vh,16px) 0 clamp(12px,2vh,23px);background:radial-gradient(ellipse 79% 56% at 50% 24%,var(--glow),transparent 80%),linear-gradient(#111219e6,#131318ee 54%,#0b0b10f5);border:1px solid #998885;border-radius:2px;box-shadow:0 0 0 2px #0d0b0e,0 9px 22px #0201068f,inset 0 0 0 4px #0f0e14,inset 0 0 0 5px #665258a3;transition:transform .18s,filter .18s,border-color .18s}
 #yuna{--hue:#91dcff;--glow:#204f9c82}
 #rin{--hue:#85ecb2;--glow:#12604285}
 #sion{--hue:#d4afff;--glow:#60328a83}
+#seobi{--hue:#91f6dd;--glow:#0b716d99}
 #leon{--hue:#ffda84;--glow:#95611f80}
 .lead:before{content:"";position:absolute;inset:4px;pointer-events:none;border:1px solid var(--hue);opacity:.65;clip-path:polygon(0 0,14% 0,0 10%,0 90%,14% 100%,86% 100%,100% 90%,100% 10%,86% 0,100% 0,100% 100%,0 100%)}
 .lead:after{content:"";position:absolute;width:8px;height:8px;top:-1px;left:50%;background:linear-gradient(135deg,var(--hue) 40%,var(--glow));border:1px solid #180f13;outline:1px solid var(--hue);box-shadow:0 0 11px var(--glow);transform:translate(-50%,-40%) rotate(45deg)}
@@ -60,7 +61,7 @@
  .lead{display:grid;grid-template-columns:28% minmax(0,1fr) 26%;grid-template-rows:1fr 1fr;align-items:center;padding:3px 2% 3px 0;background:radial-gradient(ellipse 24% 110% at 14% 45%,var(--glow),transparent 90%),linear-gradient(90deg,#131219ec,#101015ef)}
  .lead:after{left:0;top:50%;width:6px;height:6px}
  .heroArt{grid-area:1/1/3/2}
- .heroArt canvas{height:clamp(62px,min(10.4vh,22vw),114px)}
+ .heroArt canvas{height:clamp(62px,min(8.8vh,22vw),114px)}
  .heroName{justify-content:flex-start;align-self:end;margin:0 0 1px;gap:7px}
  .lead strong{font-size:clamp(19px,5.65vw,28px)}
  .heroClass{font-size:clamp(13px,3.6vw,18px)}
@@ -117,3 +118,14 @@ body:not(.wizard) #mp i{background:linear-gradient(#ffe293 15%,#d97c37 35%,#ae46
 #dialog .trackList em{font-family:Georgia,serif;font-size:18px;color:#ffdc9a}
 #dialog .trackList small{font-size:13px;color:#acccd9;margin-top:2px}
 @media(max-width:400px){#dialog .trackList button{padding:6px;gap:6px}#dialog .trackList em{font-size:14px}}
+
+body.caller #mp i{background:linear-gradient(#a0ffe8 15%,#32b7ab 38%,#126d72)}
+#dialog #hongPortrait{width:clamp(70px,20vw,104px);height:auto;flex:none;image-rendering:pixelated;background:radial-gradient(ellipse,#a32a2b70,transparent 73%)}
+@media(min-width:761px) and (max-width:960px) and (orientation:portrait){
+ .roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .heroArt canvas{height:min(14vh,143px)}
+}
+@media(max-width:760px) and (orientation:portrait),(max-width:540px){
+ #seobi:not(.returning) .saveInfo{display:block;color:var(--hue)}
+ #seobi:not(.returning) .styleNote{display:none}
+}

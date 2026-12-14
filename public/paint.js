@@ -75,9 +75,36 @@ function drawEnemy(e){
 function textAt(s,x,y,color,size=21){
  c.font='900 '+size+'px system-ui,sans-serif';c.textAlign='center';c.lineJoin='round';c.lineWidth=5;c.strokeStyle='#221b32';c.strokeText(s,x,y);c.fillStyle=color;c.fillText(s,x,y)
 }
+function paintPact(a){
+ if(a.pactWard>0){
+  glow(0,-37,86,'#5affdd88');c.strokeStyle='#81ffe8aa';c.lineWidth=3;
+  c.beginPath();c.arc(0,-44,58,0,T);c.stroke()
+ }
+ if(a.pactHunt>0)for(let n=0;n<3;n++){
+  const k=clock*4+T*n/3;star(53*cos(k),-12+16*sin(k),6,'#ffb860')
+ }
+}
+function paintTalisman(s,t){
+ glow(0,0,32,'#69ffd6dd');c.rotate(s.a+PI/2+.2*sin(t*28));stamp(kit.talisman,34,17)
+}
+function paintSpirit(s,t,scale=zoom){
+ local(s.x,s.y,()=>{
+  const hong=s.kind==='hong',raven=s.kind==='raven',tint=hong?'#ffad6c':raven?'#c4abff':'#7affdc';
+  c.globalAlpha=clamp(s.life*2,0,1);
+  shadow(hong?46:raven?19:33);
+  glow(0,raven?-76:hong?-52:-30,hong?95:58,tint+'62');
+  if(raven&&s.attack>.4&&s.tx!=null){
+   c.strokeStyle='#c5aaffb0';c.lineWidth=6*s.attack;c.beginPath();c.moveTo(0,-80);c.lineTo(s.tx-s.x,s.ty-s.y-25);c.stroke()
+  }
+  c.save();c.scale(2.6,2.6);drawSpirit(c,s.kind,t,s.dir,s.walk,s.attack);c.restore();
+  if(hong)textAt('홍이장군',0,-152,'#ffd094',clamp(12/scale,19,32));
+  c.fillStyle='#130b1e';c.fillRect(-25,8,50,6);
+  c.fillStyle=tint;c.fillRect(-24,9,48*s.life/bond.specs[s.kind].duration,4)
+ })
+}
 function drawPlayer(){
  local(p.x,p.y,()=>{
- shadow(34);let sw=p.sw>0?1-p.sw/.25:-1,roll=p.roll>0?1-p.roll/.26:-1;
+ shadow(34);paintPact(p);let sw=p.sw>0?1-p.sw/.25:-1,roll=p.roll>0?1-p.roll/.26:-1;
  if(p.inv>0&&Math.floor(clock*14)%2)c.globalAlpha=.52;
  if(p.brace>0||p.focus>0||p.venom>0){let col=p.brace>0?'#ffd67e':p.focus>0?'#5effb7':'#df84ff';glow(0,-26,74,col+'88');textAt(p.brace>0?'철벽':p.focus>0?'집중':'맹독',0,-118,col,19)}
  if(p.fury>0){glow(0,-30,80,'#ff8a2790');textAt('함성 '+Math.ceil(p.fury),0,-114,'#ffd174',18)}
@@ -176,11 +203,11 @@ function render(){
  });
  let active=foes.filter(e=>e.hp>0&&!e.sleep&&visible(e));
  for(let e of foes)if(e.hp>0&&e.state==='warn')warnings(e);
- for(let o of [...props.filter(visible),...active,p].sort((a,b)=>a.y-b.y))o===p?drawPlayer():o.kind?drawEnemy(o):decor(o);
+ for(let o of [...props.filter(visible),...active,...(p.spirits||[]).filter(visible),p].sort((a,b)=>a.y-b.y))o===p?drawPlayer():o.spirit?paintSpirit(o,t):o.kind?drawEnemy(o):decor(o);
  if(field){c.save();c.globalAlpha=.47;land.front(c,vx,vy,vw,vh,t,p.x,p.y);c.restore()}else atmosphere();
  for(let v of effects)paintEffect(v);
  for(let s of shots)if(visible(s))local(s.x,s.y-30,()=>{
- if(s.arrow)drawArrow(c,s,t);else if(s.missile)drawMissile(c,s,t);
+ if(s.talisman)paintTalisman(s,t);else if(s.arrow)drawArrow(c,s,t);else if(s.missile)drawMissile(c,s,t);
  else{glow(0,0,38,'#ff2397ee');circle(0,0,13,s.web?'#9e62db':'#e21460');circle(0,0,8,'#ffd9db')}
  });
  for(let a of particles)if(visible(a)){c.globalAlpha=min(1,a.life*3);c.fillStyle=a.col;c.fillRect(a.x,a.y,a.size,a.size)}

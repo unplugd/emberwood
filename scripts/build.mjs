@@ -7,4 +7,4 @@ for(const key of readdirSync(dir)){
 mkdirSync('dist/server',{recursive:true})
 if(existsSync('.openai/hosting.json'))cpSync('.openai','dist/.openai',{recursive:true})
 cpSync('drizzle','dist/drizzle',{recursive:true})
-writeFileSync('dist/server/index.js',['const files='+JSON.stringify(files)+';',...['raid','campaign','api'].map(n=>readFileSync('worker/'+n+'.js','utf8'))].join('\n'))
+writeFileSync('dist/server/index.js',['const files='+JSON.stringify(files)+';',readFileSync('public/bond.js','utf8'),...['raid','campaign','api'].map(n=>readFileSync('worker/'+n+'.js','utf8'))].join('\n'))

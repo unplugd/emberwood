@@ -1,7 +1,7 @@
 'use strict';
-const basicIcon=j=>({warrior:'slash',mage:'missile',archer:'bow',rogue:'dagger',guardian:'hammer'}[j]);
+const basicIcon=j=>({warrior:'slash',mage:'missile',archer:'bow',rogue:'dagger',guardian:'hammer',summoner:'talisman'}[j]);
 function img(k){
- const prefix={mage:'staff',archer:'bow',rogue:'blades',guardian:'aegis'}[save?.job];
+ const prefix={mage:'staff',archer:'bow',rogue:'blades',guardian:'aegis',summoner:'bell'}[save?.job];
  if(prefix&&arms.includes(k))k=prefix+arms.indexOf(k);
  return kit[k]?kitImg(k):icon(k)
 }
@@ -9,7 +9,7 @@ let selected='',bagTab=0,viewZone=0,viewNode=0,feedback='';
 const labelsFor=['무기','방어구','장신구'];
 function updateHud(){
  $('radar').hidden=!field;
- document.body.classList.toggle('wizard',isMage());
+ document.body.classList.toggle('wizard',isMage());document.body.classList.toggle('caller',isSummoner());
  $('slash').innerHTML=img(basicIcon(save.job));
  $('slash').setAttribute('aria-label',jobName()+' 기본 공격 및 상호작용');
  $('level').textContent='Lv. '+lvl();$('place').innerHTML='<span>'+names(area)+'</span>';
@@ -36,9 +36,9 @@ function liveHud(){
  const ticker=$('returnClock'),next=nextReturn();
  const value=next===null?'':next?'↻  재등장 '+next+'초':'↻  재등장 대기';
  if(ticker.textContent!==value){ticker.hidden=!value;ticker.textContent=value}
- for(let [id,a,b] of [['hp',p.hp,life()],['mp',floor(p.mp),mana()],['xp',save.xp,need()],['energy',p.stam,100]]){
+ for(let [id,a,b] of [['hp',p.hp,life()],['mp',floor(p.mp),mana()],['xp',atSummit(save)?need():save.xp,need()],['energy',p.stam,100]]){
  let v=$(id);v.firstElementChild.style.transform='scaleX('+clamp(a/b,0,1)+')';
- if(v.children.length===2){let s=(id==='mp'&&!isMage()?'투지':id.toUpperCase())+'  '+a+' / '+b;if(v.lastElementChild.textContent!==s)v.lastElementChild.textContent=s}
+ if(v.children.length===2){let s=(id==='mp'&&!isMage()?resource():id.toUpperCase())+'  '+a+' / '+b;if(v.lastElementChild.textContent!==s)v.lastElementChild.textContent=s}
  }
  if(boss)$('bossbar').querySelector('i').style.width=100*max(0,boss.hp)/boss.max+'%';
  const learn=$('learn');
@@ -56,7 +56,7 @@ const wallet=()=>'<div class="wallet">'+img('coin')+save.gold+' G '+img('shard')
 const eqLabel=k=>k?gearName(k)+(bonus(k)?' +'+bonus(k):''):'없음';
 const row=(k,v)=>'<div class="line"><span>'+k+'</span><strong>'+v+'</strong></div>';
 function statsPage(){
- return '<div class="record">'+img('crown')+'<div>Lv. '+lvl()+'　'+jobName()+'<small>경험치 '+save.xp+' / '+need()+'　·　스킬 포인트 '+save.points+'</small></div></div>'+
+ return '<div class="record">'+img('crown')+'<div>Lv. '+lvl()+'　'+jobName()+'<small>'+(atSummit(save)?'최고 레벨':'경험치 '+save.xp+' / '+need())+'　·　스킬 포인트 '+save.points+'</small></div></div>'+
  '<div class="numbers">'+row('체력',p.hp+' / '+life())+row(resource(),floor(p.mp)+' / '+mana())+row('공격력',atk())+row('방어력',armor())+row('치명타',crit()+'%')+row('발견 지역',Object.keys(save.visited).length+' / 55')+row('난이도',rules().name)+row('처치한 적',Object.keys(save.kills).length+(save.extraKills||0))+'</div>'+save.gear.map((k,j)=>btn('gear:'+j,(k?img(k):'◇')+'<span>'+labelsFor[j]+'</span><b>'+eqLabel(k)+'</b>','equipment')).join('')+
  '<small>초록색은 구르기 기력, 금색은 경험치입니다.</small>'
 }
@@ -82,14 +82,14 @@ function skillPage(){
  '<div class="skillGrid">'+list.map(a=>{
    const bound=save.hot.indexOf(a);
    return btn('pick:'+a,img(a)+'<div>'+skills[a][0]+'<small>'+(canUse(a)?save.spells[a]+'단계'+(bound>=0?'　'+skillKeys[bound]:''):'Lv. '+skills[a][4]+' 해제')+'</small></div>',(k===a?'picked ':'')+(!canUse(a)?'sealed':''))
- }).join('')+'</div><div class="record">'+img(k)+'<div>'+title+'　<em>'+resource()+' '+cost+' · '+cd+'초</em><small>'+desc+'</small></div></div>'+
+ }).join('')+'</div><div class="record">'+(k==='hong'?'<canvas id="hongPortrait" width="132" height="126" aria-label="홍이장군"></canvas>':img(k))+'<div>'+title+'　<em>'+resource()+' '+cost+' · '+cd+'초</em><small>'+desc+'</small></div></div>'+
  (open?'<div class="actions">'+btn('train:'+k,n>=5?'최고 단계':'강화 · 1P','primary',n>=5||!save.points)+'</div>':
  '<p class="unlockNote">Lv. '+level+'에 자동으로 배웁니다.</p>')+
  '<div class="equipRow">'+skillKeys.map((letter,j)=>{
    const current=save.hot[j],chosen=current===k;
    return btn('bind:'+j,img(current)+'<strong>'+letter+'</strong><small>'+(chosen?'장착 중':open?'장착':skills[current][0])+'</small>',chosen?'active':'',!open||chosen,letter+' · '+skills[current][0]+(chosen?' 장착 중':open?' 자리에 '+title+' 장착':''))
  }).join('')+'</div>'+
- '<small class="training">'+(isMage()?'마법 미사일은 마나를 소모하지 않습니다.':'기본 공격을 맞히면 투지가 6씩 회복됩니다.')+'<br>레벨이 오르면 1P를 받아 기술을 5단계까지 강화할 수 있습니다.</small>'
+ '<small class="training">'+(isSummoner()?'부적을 맞히면 공명이 5씩 회복됩니다. 같은 소환수를 다시 부르면 지속 시간이 초기화됩니다.':isMage()?'마법 미사일은 마나를 소모하지 않습니다.':'기본 공격을 맞히면 투지가 6씩 회복됩니다.')+'<br>레벨이 오르면 1P를 받아 기술을 5단계까지 강화할 수 있습니다.</small>'
 }
 function questPage(){
  let hunted=save.done[base()+6],trial=save.done[base()+8],paid=save.contracts[zone];
@@ -163,7 +163,12 @@ function modal(k,keep=false){
  if(k==='reset'||k==='plus')h+='<p>'+(k==='reset'?''+jobName()+'의 장비와 진행 기록만 사라집니다.':'장비와 성장 기록을 유지하고 더 강한 적과 새로 시작합니다.')+'</p>'+btn('restart',k==='reset'?'이 주인공만 초기화':'다음 회차 시작')+btn('page:pause','취소','primary');
  if(k==='win')h+='<p>여섯 문장이 빛을 되찾고 마침내 가시왕의 저주가 풀렸다.</p>'+row('모험 시간',floor(elapsed/60)+'분 '+floor(elapsed%60)+'초')+row('방문한 장소',Object.keys(save.visited).length+' / 55')+row('처치한 적',Object.keys(save.kills).length+(save.extraKills||0))+btn('resume','자유 탐험 계속하기','primary')+btn('page:plus','새 여정 +');
  if(feedback)h+='<div class="feedback">'+feedback+'</div>';
- panel.innerHTML=h;if(k==='map')minimap();panel.scrollTop=y
+ panel.innerHTML=h;
+ if(k==='skills'&&$('hongPortrait')){
+  const art=$('hongPortrait').getContext('2d');art.imageSmoothingEnabled=false;art.translate(66,120);art.scale(2,2);
+  drawSpirit(art,'hong',0,1.35,false,0)
+ }
+ if(k==='map')minimap();panel.scrollTop=y
 }
 $('dialog').onclick=e=>{
  const action=e.target.closest('button')?.dataset.act;if(!action)return;

@@ -4,7 +4,7 @@ const int=(n,a,b)=>Math.min(b,Math.max(a,Math.round(Number(n)||0)))
 const buttons=['roll',...raid.skillKeys,'potion','attack','tap']
 function clean(hero,id){
  const h=hero||{},name=String(h.name||'').replace(/[^ㄱ-ㅎㅏ-ㅣ가-힣a-zA-Z0-9_-]/g,'').slice(0,10)
- if(!name||!['warrior','mage','archer','rogue','guardian'].includes(h.job))return
+ if(!name||!['warrior','mage','archer','rogue','guardian','summoner'].includes(h.job))return
  const slots=Array.isArray(h.hot)&&h.hot.length===2?2:raid.skillKeys.length
  const profile={id,name,job:h.job,lv:int(h.lv,1,100),xp:int(h.xp,0,1679),armor:int(h.armor,0,30),power:int(h.power,10,260),
  hot:Array.from({length:slots},(_,i)=>String(h.hot?.[i]||'').slice(0,16)),
@@ -200,7 +200,7 @@ async function handle(request,db){
      r.last={checkpoint:campaign.checkpoint(r.game),loot:Object.fromEntries(r.game.players.map(p=>[p.id,p.loot]))}
      for(const m of r.members){
       const p=r.game.players.find(p=>p.id===m.hero.id)
-      if(p)Object.assign(m.hero,{lv:p.lv,xp:p.xp,power:p.power,ranks:p.ranks})
+      if(p)Object.assign(m.hero,{lv:p.lv,xp:p.xp,power:p.power,hot:p.hot,ranks:p.ranks})
      }
     }
     r.game=null;r.readers=[]

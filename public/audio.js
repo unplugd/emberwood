@@ -406,6 +406,11 @@
       sequence.forEach(function (n, i) { tone(n, t + i * spacing, 0.42, vol, type || 'sine', (i % 2 ? 0.15 : -0.15), effects); });
     }
     switch (name) {
+      case 'paper': noise(t,.08,.045,3600); notes([84,91],.035,.035); break;
+      case 'call': notes([74,81,86,93],.082,.073); tone(62,t,.65,.062,'triangle',0,effects);break;
+      case 'hunt': pulse(49,26,.23,.2,'triangle');noise(t,.2,.12,640);break;
+      case 'hong': pulse(49,24,.45,.22,'triangle');noise(t,.39,.16,560);
+        notes([38,45,50,57,62,69],.09,.12,'triangle'); notes([81,86,93],.24,.064);break;
       case 'missile': pulse(66,84,.105,.082,'triangle'); tone(88,t+.04,.18,.039,'sine',.19,effects); break;
       case 'guard': noise(t,.086,.17,3800); pulse(53,42,.127,.15,'triangle'); notes([79,86],.016,.051); break;
       case 'swing': noise(t, 0.13, 0.19, 1700); pulse(67, 43, 0.10, 0.045, 'triangle'); break;

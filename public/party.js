@@ -35,7 +35,7 @@ const party=(()=>{
   if(signature===earnedStamp)return
   const hero=load(job),log=hero.campaignLog??=[],last=log.find(v=>v.round===obj.round)
   const xp=max(0,a.xp-(last?.xp||0)),gold=max(0,a.gold-(last?.gold||0)),shard=max(0,a.shard-(last?.shard||0))
-  hero.gold+=gold;hero.items.shard+=shard;hero.xp+=xp
+  hero.gold+=gold;hero.items.shard+=shard;if(!atSummit(hero))hero.xp+=xp
   for(const item of a.items.slice(last?.count||0)){
    if(Object.hasOwn(gears,item)){
     if(hero.owned.includes(item))hero.items.shard+=3
@@ -130,7 +130,7 @@ const party=(()=>{
   const s=load(r.job),gold=65+r.zone*27,xp=126+r.zone*54
   if(!s.raids?.includes(r.round)){
    s.raids=[r.round,...(s.raids||[])].slice(0,20)
-   s.gold+=gold;s.items.shard+=1+r.zone;s.xp+=xp
+   s.gold+=gold;s.items.shard+=1+r.zone;if(!atSummit(s))s.xp+=xp
    while(s.xp>=80+s.lv*16){s.xp-=80+s.lv*16;s.lv++;s.points++;syncSkills(s)}
    try{localStorage.setItem(saveKey(r.job),JSON.stringify(s))}catch{reward='기기 저장 실패 · 저장 공간을 확인하세요.';return}
   }
@@ -183,8 +183,9 @@ const party=(()=>{
    const g=obj.game,me=g?.players.find(a=>a.id===obj.id),prev=old?.players.find(a=>a.id===obj.id)
    if(prev&&me){
     if(me.hp<prev.hp)fx('hit')
-    else if(me.sw>prev.sw)fx(job==='mage'?'missile':'swing')
+    else if(me.sw>prev.sw)fx(job==='summoner'?'paper':job==='mage'?'missile':'swing')
     else if(me.roll>prev.roll)fx('roll')
+    if(me.job==='summoner')me.timers.forEach((cd,i)=>{if(cd>prev.timers[i])fx(skillSound[me.hot[i]])})
    }
    lastUpdate=performance.now()
    display()
@@ -291,7 +292,7 @@ const party=(()=>{
   <div id="raidTools"><button id="raidMusic">${muted?'음소거':'♫'}</button>${room.game.campaign&&room.id===room.host?'<button id="saveCamp">귀환</button>':''}<button id="retreatRaid">퇴장</button></div>
   <div id="raidTip"></div><div id="raidMsg" role="status"></div>
   <div id="pad"><i></i></div><div id="raidKeys">WASD 이동　·　J 공격 / 사용　·　K 회피　·　Q R E X 기술</div>
-  <div id="raidBtns">${slots.map(([key,letter,k],i)=>`<button data-action="${key}" id="act${key}" aria-keyshortcuts="${letter}" aria-label="${i<skillKeys.length?skills[k][0]:['물약','회피','공격'][i-skillKeys.length]}">${iconFor(k)}<small>${letter}</small><span></span></button>`).join('')}</div>`
+  <div id="raidBtns">${slots.map(([key,letter,k],i)=>`<button data-action="${key}" data-skill="${k}" id="act${key}" aria-keyshortcuts="${letter}" aria-label="${i<skillKeys.length?skills[k][0]:['물약','회피','공격'][i-skillKeys.length]}">${iconFor(k)}<small>${letter}</small><span></span></button>`).join('')}</div>`
   $('raidMusic').onclick=()=>{sound();end(muted?'음소거':'♫','raidMusic')}
   if($('saveCamp'))$('saveCamp').onclick=()=>{
    if($('saveCamp').textContent==='귀환'){end('다 같이 귀환','saveCamp');setTimeout(()=>end('귀환','saveCamp'),2800)}
@@ -322,7 +323,7 @@ const party=(()=>{
  function hero(a,t,scale=1){
   const self=a.id===room.id,col=self?'#ffe899':'#72fbe5'
   local(a.x,a.y,()=>{
-   shadow(34)
+   shadow(34);paintPact(a)
    c.beginPath();c.ellipse(0,0,39,14,0,0,T);c.strokeStyle=col;c.lineWidth=self?4:2;c.stroke()
    if(a.hp<=0){
     circle(0,-28,34,'#130c1cbd');textAt('✚',0,-19,'#ff9896',29)
@@ -331,7 +332,7 @@ const party=(()=>{
    }
    const sw=a.sw>0?1-a.sw/.25:-1,roll=a.roll>0?1-a.roll/.26:-1
    if(a.guard>0||a.shield>0||a.buff>0)glow(0,-44,95,'#ffe48f88')
-   if(a.spin>0||sw>=0&&!['archer','mage'].includes(a.job)){
+   if(a.spin>0||sw>=0&&!['archer','mage','summoner'].includes(a.job)){
     c.beginPath();c.arc(0,-32,a.spin>0?149:86,a.dir-1.25,a.dir+(a.spin>0?5:1.25))
     c.strokeStyle='#fff2b8cf';c.lineWidth=9;c.stroke()
    }
@@ -374,6 +375,10 @@ const party=(()=>{
    if(own&&!a.roll&&!a.sw&&hypot(now.x,now.y)>.03){predicted.walk=true;predicted.dir=atan2(now.y,now.x)}
    next.set(a.id,predicted)
   }
+  for(const owner of g.players)for(const spirit of owner.spirits||[]){
+   const id=owner.id+':'+spirit.kind,last=frames.get(id)||spirit,f=1-Math.exp(-dt*15)
+   next.set(id,{...spirit,id,x:last.x+(spirit.x-last.x)*f,y:last.y+(spirit.y-last.y)*f})
+  }
   frames=next
   if(g.campaign)fieldView.draw(g,frames,me,hero,age)
   else{
@@ -387,14 +392,15 @@ const party=(()=>{
   c.strokeStyle='#fec1845c';c.lineWidth=2;c.beginPath();c.roundRect(193,280,1284,527,45);c.stroke()
   c.imageSmoothingEnabled=false
   for(const a of frames.values())if(a.state==='warn')warnings(a)
-  for(const a of [...frames.values()].sort((a,b)=>a.y-b.y))a.kind?drawEnemy(a):hero(a,clock)
+  for(const a of [...frames.values()].sort((a,b)=>a.y-b.y))a.spirit?paintSpirit(a,clock,scale):a.kind?drawEnemy(a):hero(a,clock)
   for(const v of g.effects)paintEffect(v)
   for(const b of g.shots)local(b.x+cos(b.a)*age*b.speed,b.y-30+sin(b.a)*age*b.speed,()=>{
-   if(b.arrow)drawArrow(c,b,clock)
+   if(b.talisman)paintTalisman(b,clock)
+   else if(b.arrow)drawArrow(c,b,clock)
    else if(b.friendly)drawMissile(c,b,clock)
    else{glow(0,0,38,'#ff2397ee');circle(0,0,15,'#ee155a');circle(0,0,8,'#ffd9db')}
   })
-  for(const a of frames.values())if(a.x<left||a.x>left+vw){
+  for(const a of frames.values())if(!a.spirit&&(a.x<left||a.x>left+vw)){
    const side=a.x<left
    textAt((side?'◀ ':'')+(a.kind?a.big?'보스':'적':a.name)+(side?'':' ▶'),left+(side?68:vw-68),a.y-35,a.kind?'#ff9b82':'#74ffde',23)
   }
@@ -413,6 +419,10 @@ const party=(()=>{
   for(const [i,k] of battleActions.entries()){
    const b=$('act'+k)
    const ability=skills[me.hot[i]]
+   if(ability&&b.dataset.skill!==me.hot[i]){
+    b.dataset.skill=me.hot[i];b.innerHTML=iconFor(me.hot[i])+'<small>'+skillKeys[i]+'</small><span></span>'
+    b.setAttribute('aria-label',ability[0])
+   }
    const label=ability?!me.ranks[i]?'Lv.'+ability[4]:me.timers[i]>0?Math.ceil(me.timers[i]):me.mp<ability[1]?'부족':''
     :k==='potion'?(me.pot>0?Math.ceil(me.pot)+'초':'×'+me.potions):k==='roll'&&me.stam<32?'부족':''
    b.classList.toggle('sealed',!!ability&&!me.ranks[i])

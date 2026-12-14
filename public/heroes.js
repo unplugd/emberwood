@@ -5,7 +5,8 @@ const rosterVisuals={
  mage:['yuna','#79f5ff',3.68,1.30,'얼음꽃 · 연쇄 번개'],
  archer:['rin','#90ffb1',4,1.56,'삼연사 · 관통 사격'],
  rogue:['sion','#d7abff',4.1,1.93,'난도질 · 기습'],
- guardian:['leon','#ffed91',3.75,1.98,'방패 강타 · 철벽 방어']
+ guardian:['leon','#ffed91',3.75,1.98,'방패 강타 · 철벽 방어'],
+ summoner:['seobi','#75f6e1',4,1.57,'Lv.100 홍이장군']
 };
 const heroIds=Object.values(rosterVisuals).map(v=>v[0]);
 function saveAudioPref(){
@@ -38,7 +39,7 @@ function initHeroes(){
 }
 function heroKey(k){
  const active=document.activeElement,i=heroIds.indexOf(active?.id);
- if(/^Digit[1-5]$/.test(k))$(heroIds[+k.slice(-1)-1]).click();
+ if(/^Digit[1-6]$/.test(k))$(heroIds[+k.slice(-1)-1]).click();
  else if(k==='KeyP')$('teamUp').click();
  else if(['KeyJ','Enter','Space','NumpadEnter'].includes(k)){
   if(active===$('overture')||active===$('teamUp')||i>=0)active.click();

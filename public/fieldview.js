@@ -212,6 +212,7 @@ const fieldView=(()=>{
    }
    for(const a of actors.sort((u,v)=>u.y-v.y)){
     if(a.type)decor(a)
+    else if(a.spirit)paintSpirit(a,clock,scale)
     else if(a.kind)drawEnemy(a)
     else hero(a,clock,scale)
    }
@@ -220,7 +221,8 @@ const fieldView=(()=>{
    for(const s of g.shots)if(onScreen(s)){
     const lead=min(age,.11)*(s.speed||0)
     local(s.x+cos(s.a)*lead,s.y-30+sin(s.a)*lead,()=>{
-     if(s.arrow)drawArrow(c,s,clock)
+     if(s.talisman)paintTalisman(s,clock)
+     else if(s.arrow)drawArrow(c,s,clock)
      else if(s.friendly)drawMissile(c,s,clock)
      else {glow(0,0,40,'#ff2397ee');circle(0,0,15,'#ee155a');circle(0,0,8,'#ffd9db')}
     })

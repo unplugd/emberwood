@@ -1217,6 +1217,62 @@
     maul(p);p.spark(cream,10,4,2);p.spark(gold[4],21,19);
   });
 
+  icon('talisman',p=>{
+    p.poly(ink,8,0,22,5,15,24,1,19);
+    p.poly(gold[2],9,1,21,5,14,23,2,19);
+    p.poly(gold[4],10,2,20,5,14,21,4,18);
+    path(p,ruby[2],9,5,16,7,10,9,14,12,8,14,13,16,10,18);
+    path(p,ruby[1],14,4,9,17);p.spark(cream,19,3,2);
+  });
+  function chime(p,tint){
+    p.rect(gold[1],9,2,6,6);p.rect(ink,11,3,2,3);
+    p.poly(ink,2,20,5,14,5,8,9,5,15,5,19,8,19,14,22,20);
+    p.poly(tint[2],4,18,6,14,6,9,9,6,15,6,18,9,18,14,20,18);
+    p.poly(tint[4],7,14,7,9,11,7,9,14);
+    p.rect(tint[1],15,9,3,7);p.rect(gold[3],4,17,16,2);
+    p.rect(gold[1],10,20,4,2);p.rect(gold[4],10,20,2,1);
+    p.spark(cream,7,8,2);
+  }
+  [oak,teal,blue,iron,flame,gold].forEach((t,i)=>icon('bell'+i,p=>{
+    chime(p,t);if(i>1)crystal(p,12,12,t);if(i>3)p.spark(cream,19,4,2);
+  }));
+  icon('callWolf',p=>{
+    p.poly(teal[3],1,1,9,6,15,6,23,1,21,11,23,16,17,16,12,23,7,16,1,16,3,11);
+    p.poly(teal[0],3,4,9,8,15,8,21,4,19,12,21,15,16,14,12,21,8,14,3,15,5,12);
+    p.poly(blue[3],7,9,12,6,17,9,12,16);
+    p.poly(cream,4,10,10,12,9,14);p.poly(cream,20,10,14,12,15,14);
+    p.poly(teal[4],9,16,12,13,15,16,12,20);p.rect(ink,11,16,2,2);
+  });
+  icon('pactWard',p=>{
+    p.poly(teal[3],2,4,12,1,22,4,20,16,12,23,4,16);
+    p.poly(teal[0],4,6,12,3,20,6,18,15,12,21,6,15);
+    path(p,gold[2],12,16,6,10,9,7,17,15,19,12,12,5,5,12,7,15,15,7,18,10,12,16);
+    crystal(p,12,11,teal);
+  });
+  icon('callRaven',p=>{
+    p.poly(lilac[3],0,2,10,10,14,7,18,7,22,11,17,11,13,18,4,23,8,16,2,12,6,12,1,8);
+    p.poly(lilac[0],2,5,10,12,15,8,18,9,12,17,7,20,10,15,5,13,9,14,3,9,8,11);
+    p.poly(gold[3],18,8,23,12,17,11);p.rect(cream,15,9,2,1);p.spark(lilac[4],10,4,2);
+  });
+  icon('pactMend',p=>{chime(p,jade);p.rect(cream,14,3,4,12);p.rect(cream,10,7,12,4)});
+  icon('pactHunt',p=>{
+    p.poly(ruby[2],3,7,21,7,20,19,12,22,4,19);
+    p.poly(gold[3],2,5,12,2,22,5,22,11,12,14,2,11);
+    p.poly(oak[1],3,6,12,3,21,6,21,10,12,12,3,10);
+    path(p,gold[4],4,13,8,19,12,15,16,19,20,13);
+    path(p,cream,1,1,9,8);path(p,cream,23,0,15,9);p.spark(flame[4],12,8,2);
+  });
+  icon('hong',p=>{
+    p.poly(ruby[2],9,9,11,3,17,0,23,2,18,3,22,5,15,5,12,10);
+    p.poly(flame[3],11,7,14,2,19,1,15,3);
+    p.poly(ruby[1],1,22,4,11,8,7,16,7,20,11,23,22,17,20,12,23,7,20);
+    p.poly(ink,6,14,18,14,17,20,12,23,7,20);
+    p.poly(gold[3],1,5,5,10,12,12,19,10,23,5,21,13,12,16,3,13);
+    p.poly(flame[2],2,6,9,12,15,12,22,6,19,11,12,14,5,11);
+    p.rect(cream,7,16,3,1);p.rect(cream,14,16,3,1);
+    crystal(p,12,11,gold);p.spark(cream,11,9,2);
+  });
+
   window.kit = kit;
   window.kitImg = name => urls[name] ? '<img alt="" draggable="false" src="' + urls[name] + '">' : '';
 })();

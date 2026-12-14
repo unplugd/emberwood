@@ -97,7 +97,7 @@ function kill(e){
  }
  let g=(e.big?72:5)+zone*2,xp=e.big?125+zone*34:area===7?32:17+zone*3;
  if(repeat){save.extraKills=(save.extraKills||0)+1;xp=round(xp*.3);g=round(g*.3)}
- earn(xp,g);label(e,'+'+xp+' XP  ·  '+g+' G','#ffde74');
+ earn(xp,g);label(e,(atSummit(save)?'':'+'+xp+' XP  ·  ')+g+' G','#ffde74');
  if(e.big){
  save.done[area]=true;shake=9;save.items.shard+=e.big+1;
  if(e.big===4){shots=[];effects=[];winTimer=2;fx('win')}
@@ -151,19 +151,19 @@ function hurt(o,factor=1){
   strikeAround(217,p.counter,295,.7);pulse(p.x,p.y-23,217,'#ffeba4','spin');label(p,'반격!');return
  }
  const powerLevel=o.level||monsterLevel(boss?.big||0);
- let damage=round(max(13,(area===7?21:23+powerLevel*2.17)*factor-armor()*.69+save.loop*11)*rules().damage*(p.fury>0?.8:p.brace>0?.55:1));
+ let damage=round(max(13,(area===7?21:23+powerLevel*2.17)*factor-armor()*.69+save.loop*11)*rules().damage*(p.fury>0?.8:(p.brace>0||p.pactWard>0)?.55:1));
  p.hp=max(0,p.hp-damage);p.inv=wears('shield')?.98:.58;p.hurt=.22;shake=6;fx('hurt');lastCombat=3;label(p,'−'+damage,'#ff7878');
  let a=angle(o,p);p.vx=240*cos(a);p.vy=240*sin(a);
- if(p.hp<=0){fx('lose');persist();modal('dead')}
+ if(p.hp<=0){p.spirits=[];fx('lose');persist();modal('dead')}
 }
 function nearestFoe(radius,origin=p,visible=false){
  let t=null;for(let e of foes){if(e.hp<=0||e.sleep||e.shielded)continue;let d=dist(origin,e);if(d<radius&&(!visible||clearSight(origin,e))){radius=d;t=e}}return t
 }
 function missile(a,target,boost=false,spell=0,pierce=false){
  const arrow=save.job==='archer',speed=arrow?930:boost?785:705;
- const basic=arrow?(boost?(heavyWeapon()?1.58:1.32):.93):(boost?(heavyWeapon()?2.05:1.76):1.23);
+ const basic=arrow||isSummoner()?(boost?(heavyWeapon()?1.58:1.32):.93):(boost?(heavyWeapon()?2.05:1.76):1.23);
  shots.push({x:p.x+cos(a)*21,y:p.y+sin(a)*21,a,target,charged:boost,spell,
-  speed,life:615/speed,missile:true,friendly:true,arrow,pierced:pierce?new Set():null,
+  speed,life:615/speed,missile:true,friendly:true,arrow,talisman:isSummoner(),pierced:pierce?new Set():null,
   damage:spell||atk()*basic})
 }
 const heavyWeapon=()=>['sabre','flameblade','sundering'].includes(save.gear[0]);
@@ -174,7 +174,7 @@ function slash(){
    foes.filter(e=>e.hp>0&&!e.shielded&&!e.sleep&&dist(p,e)<585&&abs(e.x-p.x)<width/zoom*.52&&abs(e.y-p.y)<height/zoom*.55&&clearSight(p,e))
     .sort((a,b)=>dist(a,p)-dist(b,p))[0];
   p.aim=null;if(target)p.dir=angle(p,target);
-  fx(isMage()?'missile':'swing');missile(p.dir,target,p.combo===3);return
+  fx(isSummoner()?'paper':isMage()?'missile':'swing');missile(p.dir,target,p.combo===3);return
  }
  fx('swing');let target=nearestFoe(218);if(target)p.dir=angle(p,target)
 }
@@ -191,7 +191,7 @@ function updateMissile(s,dt){
   if(e.hp<=0||e.sleep||e.shielded||s.pierced?.has(e)||dist(e,s)>e.r+(s.charged?21:13))continue;
   strike(e,s.damage,s.a,32,!!s.spell);
   burst(s.x,s.y-30,s.arrow?'#b6dd90':s.charged?'#ffc8ff':'#63f1ff',8);
-  if(!s.spell)p.mp=min(mana(),p.mp+(s.arrow?6:2));
+  if(!s.spell)p.mp=min(mana(),p.mp+(s.talisman?5:s.arrow?6:2));
   if(!s.pierced){s.life=0;return}
   s.pierced.add(e)
  }
@@ -213,6 +213,7 @@ function strikeAround(radius,amount,lift=0,stun=0,origin=p){
 }
 const skillRange={volley:610,pierce:610,retreat:610,snare:590,rain:590,ambush:300,shuriken:420,finisher:158};
 const skillSound={
+ callWolf:'call',callRaven:'call',pactWard:'guard',pactMend:'heal',pactHunt:'hunt',hong:'hong',
  rush:'swing',quake:'hit',roar:'boss',execution:'swing',parry:'guard',comet:'missile',
  volley:'swing',pierce:'swing',retreat:'roll',snare:'guard',focus:'guard',rain:'swing',
  flurry:'swing',ambush:'roll',venom:'guard',shuriken:'swing',evasion:'roll',finisher:'swing',
@@ -303,7 +304,7 @@ function cast(i){
  if(!canUse(k)){if(skills[k])msg('Lv. '+skills[k][4]+'에 '+skills[k][0]+' 습득',1);return}
  const [name,cost,cd]=skills[k],lv=save.spells[k];
  if(p.timers[k]>0)return;
- if(p.mp<cost){msg(isMage()?'마나가 부족하다.':'기본 공격으로 투지를 모으세요.',.85);return}
+ if(p.mp<cost){msg(isMage()?'마나가 부족하다.':'기본 공격으로 '+(isSummoner()?'공명을':'투지를')+' 모으세요.',.85);return}
  // Only buffer near the end of an action. Recheck the target and cost on use.
  const wait=max(lock,p.roll,p.spin||0,p.flurry||0);
  if(wait>0||rollQueued){
@@ -311,12 +312,22 @@ function cast(i){
   return
  }
  p.pendingSkill=null;
+ if(k==='pactMend'&&p.hp>=life()){msg('체력이 가득 찼다.',.8);return}
  const target=nearestFoe(skillRange[k]||650,p,!!skillRange[k]);
  if(!target&&(['bolt','inferno','comet'].includes(k)||skillRange[k]&&k!=='retreat')){msg('사거리 안에 적이 없다.',.8);return}
  if(k==='bloom'&&p.hp>=life()){msg('체력이 가득 찼다.',.8);return}
  p.mp-=cost;p.timers[k]=cd;lock=.3;
  fx(skillSound[k]||k);
  let amount=atk()*(1.56+.44*lv),a=target?angle(p,target):p.dir;
+ if(isSummoner()){
+  bond.cast(p,k,lv);
+  if(k==='pactMend'){
+   const heal=min(life()-p.hp,round(life()*(.14+.025*lv)));p.hp+=heal;label(p,'+'+heal,'#99ffc2')
+  }else label(p,name,k==='hong'?'#ffd395':'#a9ffe3');
+  const col=k==='hong'?'#ff6349':'#68e5cc';
+  pulse(p.x,p.y-24,k==='hong'?236:105,col,'ring',.58);burst(p.x,p.y-28,col,18,200);
+  return
+ }
  if(save.job==='archer')return castBow(k,lv,amount,a,target);
  if(save.job==='rogue')return castBlades(k,lv,amount,a,target);
  if(save.job==='guardian')return castShield(k,lv,amount,a);
@@ -551,11 +562,17 @@ function tick(dt){
  if(winTimer){winTimer-=dt;if(winTimer<=0){winTimer=0;persist();if(!storyCheck())modal('win')}else if(random()<.35)burst(W/2,H/2,'#e774ff',4,280);return}
  lock=max(0,lock-dt);p.pot=max(0,p.pot-dt);lastCombat=max(0,lastCombat-dt);p.snare=max(0,(p.snare||0)-dt);
  for(let k in p.timers)p.timers[k]=max(0,p.timers[k]-dt);
- p.mp=min(mana(),p.mp+dt*(isMage()?3:1.7)*(wears('robe')?1.5:1));
+ p.mp=min(mana(),p.mp+dt*(isMage()||isSummoner()?3:1.7)*(wears('robe')?1.5:1));
  const oldX=p.x,oldY=p.y;
  tickHero(dt);if(!ready||mode||winTimer)return;
  p.dx=(p.dx||0)*.88+.12*clamp((p.x-oldX)/dt,-350,350);
  p.dy=(p.dy||0)*.88+.12*clamp((p.y-oldY)/dt,-350,350);
+ if(isSummoner())bond.step(p,foes,dt,(spirit,target,radius,power,stun)=>{
+  const center={x:target.x,y:target.y};
+  strikeAround(radius,atk()*power,22,stun,center);
+  pulse(center.x,center.y-24,radius,spirit.kind==='hong'?'#ff7856':'#82ffea',stun?'spin':'ring',.26);
+  if(stun){shake=6;fx('hunt')}
+ });
  tickReturns();
  for(let e of foes){
  ai(e,dt);if(mode)return;

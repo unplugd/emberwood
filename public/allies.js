@@ -313,6 +313,7 @@
     piece(['gsshysshtg','yhhhysshsg','gsstgssttg','obtbooboob'])
   ];
   window.drawAlly=function(job,c,t,dir,walk,sw=-1,roll=-1,tier=1,hurt=0){
+    if(job==='summoner')return window.drawSeobi(c,t,dir,walk,sw,roll,tier,hurt);
     const archer=job==='archer',shade=job==='rogue',guard=job==='guardian';
     const parts=archer?ranger:shade?rogue:knight;
     const flip=cos(dir)<-.18,back=sin(dir)<-.43,side=abs(cos(dir))>.64;
