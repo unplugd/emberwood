@@ -17,7 +17,12 @@ function updateHud(){
  $('task').hidden=!!boss;$('task').innerHTML=icon('gem')+objective();$('bossbar').hidden=!boss;
  if(boss)$('bossbar').firstElementChild.textContent=boss.shielded?'보호막 · 수호령 처치':(['','정예','필드 보스','중간 보스','최종 보스'][boss.big]+ ' Lv. '+boss.level+' · '+boss.title+(boss.big>=3?'  '+((boss.phase||0)+1)+'단계':''));
  $('skills').classList.toggle('point',save.points>0&&currentSkills().some(k=>canUse(k)&&save.spells[k]<5));
- [...save.hot,'potion'].forEach((k,i)=>{let b=$(i===2?'drink':'cast'+i);b.innerHTML=img(k)+'<b></b><small>'+['Q','R','F'][i]+'</small>'+(i===2?'<em>'+save.items.potion+'</em>':'');b.title=(skills[k]||itemInfo[k])[0]+(i<2&&!canUse(k)?' · Lv. '+skills[k][4]+' 해제':'');b.setAttribute('aria-label',b.title);b.classList.toggle('sealed',i<2&&!canUse(k))});
+ [...save.hot,'potion'].forEach((k,i)=>{
+  const potion=k==='potion',b=$(potion?'drink':'cast'+i),sealed=!potion&&!canUse(k);
+  b.innerHTML=img(k)+'<b></b><small>'+quickKeys[i]+'</small>'+(potion?'<em>'+save.items.potion+'</em>':'');
+  b.title=(skills[k]||itemInfo[k])[0]+(sealed?' · Lv. '+skills[k][4]+' 해제':'');
+  b.setAttribute('aria-label',b.title);b.setAttribute('aria-keyshortcuts',quickKeys[i]);b.classList.toggle('sealed',sealed)
+ });
  let q=$('portrait').firstElementChild.getContext('2d');q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,54,54);if(!['warrior','mage'].includes(save.job)){q.translate(27,67);q.scale(1.78,1.78);drawAlly(save.job,q,0,PI/2,false,-1,-1,1,0)}else{q.translate(27,isMage()?66:74);q.scale(isMage()?1.68:2,isMage()?1.68:2);(isMage()?drawMage:drawHero)(q,0,PI/2,false,-1,-1,1);}
  liveHud()
 }
@@ -39,10 +44,10 @@ function liveHud(){
  const learn=$('learn');
  learn.hidden=!(p.learnTime>0);if(!learn.hidden&&learn.textContent!==p.learn)learn.textContent=p.learn;
  $('notice').style.opacity=toast>0?1:0;$('prompt').style.opacity=near&&!toast?1:0;$('keys').style.opacity=activeTime>9?0:1;
- for(let i=0;i<3;i++){
- let k=save.hot[i],b=$(i===2?'drink':'cast'+i),cd=i===2?p.pot:p.timers[k],v=b.querySelector('b'),txt=i<2&&!canUse(k)?'Lv.'+skills[k][4]:cd>0?Math.ceil(cd):'';
+ for(let i=0;i<quickKeys.length;i++){
+ const potion=i===skillKeys.length,k=save.hot[i],b=$(potion?'drink':'cast'+i),cd=potion?p.pot:p.timers[k],v=b.querySelector('b'),txt=!potion&&!canUse(k)?'Lv.'+skills[k][4]:cd>0?Math.ceil(cd):'';
  if(v.textContent!==String(txt))v.textContent=txt;
- b.classList.toggle('dim',i===2?!save.items.potion:p.mp<skills[k][1])
+ b.classList.toggle('dim',potion?!save.items.potion:p.mp<skills[k][1])
  }
 }
 function btn(id,s,cls='',disabled=false,title=''){return '<button type="button" class="'+cls+'" data-act="'+id+'" '+(disabled?'disabled ':'')+(title?'aria-label="'+title+'" title="'+title+'"':'')+'>'+s+'</button>'}
@@ -72,14 +77,18 @@ function skillPage(){
  const list=currentSkills();
  if(!list.includes(selected))selected=save.hot[0];
  const k=selected,[title,cost,cd,desc,level]=skills[k],n=save.spells[k],open=canUse(k);
- const slotName=j=>touch?['위','아래'][j]:['Q','R'][j];
+
  return '<div class="sub">'+jobName()+'　Lv. '+lvl()+'　·　강화 포인트 <em>'+save.points+'</em></div>'+
  '<div class="skillGrid">'+list.map(a=>{
    const bound=save.hot.indexOf(a);
-   return btn('pick:'+a,img(a)+'<div>'+skills[a][0]+'<small>'+(canUse(a)?save.spells[a]+'단계'+(bound>=0?'　'+slotName(bound):''):'Lv. '+skills[a][4]+' 해제')+'</small></div>',(k===a?'picked ':'')+(!canUse(a)?'sealed':''))
+   return btn('pick:'+a,img(a)+'<div>'+skills[a][0]+'<small>'+(canUse(a)?save.spells[a]+'단계'+(bound>=0?'　'+skillKeys[bound]:''):'Lv. '+skills[a][4]+' 해제')+'</small></div>',(k===a?'picked ':'')+(!canUse(a)?'sealed':''))
  }).join('')+'</div><div class="record">'+img(k)+'<div>'+title+'　<em>'+resource()+' '+cost+' · '+cd+'초</em><small>'+desc+'</small></div></div>'+
- (open?'<div class="actions">'+btn('train:'+k,n>=5?'최고 단계':'강화 · 1P','primary',n>=5||!save.points)+[0,1].map(j=>btn('bind:'+j,slotName(j)+' 장착','',save.hot[j]===k||!canUse(save.hot[j]))).join('')+'</div>':
+ (open?'<div class="actions">'+btn('train:'+k,n>=5?'최고 단계':'강화 · 1P','primary',n>=5||!save.points)+'</div>':
  '<p class="unlockNote">Lv. '+level+'에 자동으로 배웁니다.</p>')+
+ '<div class="equipRow">'+skillKeys.map((letter,j)=>{
+   const current=save.hot[j],chosen=current===k;
+   return btn('bind:'+j,img(current)+'<strong>'+letter+'</strong><small>'+(chosen?'장착 중':open?'장착':skills[current][0])+'</small>',chosen?'active':'',!open||chosen,letter+' · '+skills[current][0]+(chosen?' 장착 중':open?' 자리에 '+title+' 장착':''))
+ }).join('')+'</div>'+
  '<small class="training">'+(isMage()?'마법 미사일은 마나를 소모하지 않습니다.':'기본 공격을 맞히면 투지가 6씩 회복됩니다.')+'<br>레벨이 오르면 1P를 받아 기술을 5단계까지 강화할 수 있습니다.</small>'
 }
 function questPage(){
@@ -148,7 +157,7 @@ function modal(k,keep=false){
     '<div class="switch">'+difficulties.map((r,i)=>btn('difficulty:'+i,r.name,r===rules()?'picked':'',lastCombat>0)).join('')+'</div>'+
     '<small>'+['공격 속도와 피해가 낮습니다.','빈틈을 노리는 적에게 맞서세요.','더 빠른 연속 공격과 강한 피해에 주의하세요.'][save.difficulty??1]+
     '<br>일반 몬스터 재등장 '+rules().delay+'초'+(next!=null?'　·　다음 등장 '+(next?next+'초 후':'대기 중'):'')+'</small>'+
-    '<p>붉은 범위를 피하고 푸른 방어 자세는 스킬로 깨세요.</p><small>'+(touch?'공격 버튼을 길게 누르면 연속 공격합니다.<br>상자·아이템·출구 앞에서 공격 버튼을 한 번 누르세요.':'WASD 이동 · J 공격 및 상호작용 · K 구르기<br>Q / R 스킬 · F 체력 물약 · I 가방 · M 지도')+'</small><small>'+(writeOK?'이 브라우저에 진행 상황 자동 저장':'저장 공간을 사용할 수 없습니다.')+'　·　'+floor(elapsed/60)+'분</small>'+btn('resume','계속하기','primary')+'<div class="actions">'+btn('page:album','음악 감상실')+btn('sound',muted?'소리 켜기':'전체 음소거')+btn('page:quest','의뢰 보기')+'</div><small class="song">♫　'+(muted?'전체 음소거':sounds.music()?sounds.trackName():'배경음악 꺼짐')+'</small>'+(save.done[54]?btn('page:plus','새 여정 +'):'')+btn('page:reset','처음부터 시작','subtle');
+    '<p>붉은 범위를 피하고 푸른 방어 자세는 스킬로 깨세요.</p><small>'+(touch?'공격 버튼을 길게 누르면 연속 공격합니다.<br>상자·아이템·출구 앞에서 공격 버튼을 한 번 누르세요.':'WASD 이동 · J 공격 및 상호작용 · K 구르기<br>Q / R / E / X 스킬 · F 체력 물약 · I 가방 · M 지도')+'</small><small>'+(writeOK?'이 브라우저에 진행 상황 자동 저장':'저장 공간을 사용할 수 없습니다.')+'　·　'+floor(elapsed/60)+'분</small>'+btn('resume','계속하기','primary')+'<div class="actions">'+btn('page:album','음악 감상실')+btn('sound',muted?'소리 켜기':'전체 음소거')+btn('page:quest','의뢰 보기')+'</div><small class="song">♫　'+(muted?'전체 음소거':sounds.music()?sounds.trackName():'배경음악 꺼짐')+'</small>'+(save.done[54]?btn('page:plus','새 여정 +'):'')+btn('page:reset','처음부터 시작','subtle');
  }
  if(k==='dead')h+='<p>획득한 장비와 진행 상황은 유지됩니다.</p>'+btn('retry','회복하고 재도전','primary');
  if(k==='reset'||k==='plus')h+='<p>'+(k==='reset'?''+jobName()+'의 장비와 진행 기록만 사라집니다.':'장비와 성장 기록을 유지하고 더 강한 적과 새로 시작합니다.')+'</p>'+btn('restart',k==='reset'?'이 주인공만 초기화':'다음 회차 시작')+btn('page:pause','취소','primary');
@@ -189,7 +198,7 @@ $('dialog').onclick=e=>{
  if(save.gold<r*60||save.items.shard<r)feedback='금화나 광석이 부족합니다.';
  else if(r<=5){save.gold-=r*60;save.items.shard-=r;save.plus[arg]=r;fx('level');feedback=eqLabel(arg)+' 강화 성공'}break}
  case 'train':if(canUse(k)&&save.points>0&&save.spells[k]<5){save.spells[k]++;save.points--;fx('level');feedback=skills[k][0]+' Lv. '+save.spells[k]}break;
- case 'bind':if(canUse(k)&&(n===0||n===1)&&canUse(save.hot[n])){if(save.hot[1-n]===k)save.hot[1-n]=save.hot[n];save.hot[n]=k;fx('equip');feedback='장착 완료'}break;
+ case 'bind':if(bindSkill(save,k,n)){fx('equip');feedback=skillKeys[n]+' · '+skills[k][0]+' 장착 완료'}break;
  case 'buy':if(stock[arg]<=save.gold&&!save.owned.includes(arg)){save.gold-=stock[arg];feedback=give(arg);fx('buy')}break;
  case 'claim':if(save.done[base()+6]&&!save.contracts[zone]){save.contracts[zone]=1;save.gold+=180;save.items.shard+=4;fx('chest');feedback='의뢰 보상 획득'}break
  }

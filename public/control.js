@@ -56,9 +56,10 @@ $('radar').onclick=()=>menu('map');
 $('bag').innerHTML=img('bag');$('skills').innerHTML=img('book');
 for(let k of ['map','bag','status','skills','pause'])$(k).onclick=()=>menu(k);
 $('veil').onclick=e=>{if(e.target===$('veil')&&mode!=='dead')modal('')};
-function hot(i){if(!ready||mode||winTimer)return;engage();if(i===2)msg(drink('potion'),.85);else cast(i)}
-for(let i=0;i<3;i++){
- const b=$(i===2?'drink':'cast'+i);
+function hot(i){if(!ready||mode||winTimer)return;engage();if(i===skillKeys.length)msg(drink('potion'),.85);else cast(i)}
+const quickCodes=quickKeys.map(k=>'Key'+k);
+for(let i=0;i<quickKeys.length;i++){
+ const b=$(i===skillKeys.length?'drink':'cast'+i);
  // The stick owns the primary pointer. Secondary touches may never emit click.
  b.onpointerdown=e=>{
   if(e.button!==0)return;
@@ -75,7 +76,7 @@ addEventListener('keydown',e=>{
  if(mode==='story'){if(e.repeat||storyKey(k))e.preventDefault();return}
  if(mode==='party')return;
  if(mode==='heroes'){if(e.repeat||heroKey(k))e.preventDefault();return}
- if(![...Object.keys(shortcuts),...actions,'KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','KeyK','ShiftLeft','ShiftRight','KeyV','KeyF','KeyQ','KeyR'].includes(k)||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(![...Object.keys(shortcuts),...actions,'KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','KeyK','ShiftLeft','ShiftRight','KeyV',...quickCodes].includes(k)||e.metaKey||e.ctrlKey||e.altKey)return;
  e.preventDefault();if(e.repeat||!ready)return;
  if(mode==='album'&&k==='Escape'){modal('pause');return}
  if(shortcuts[k]){menu(shortcuts[k]);return}
@@ -84,7 +85,7 @@ addEventListener('keydown',e=>{
  engage();keys.add(k);
  if(actions.includes(k))action();
  if(k==='KeyK'||k.startsWith('Shift'))rollQueued=true;
- if(['KeyQ','KeyR','KeyF'].includes(k))hot(['KeyQ','KeyR','KeyF'].indexOf(k))
+ const slot=quickCodes.indexOf(k);if(slot>=0)hot(slot)
 });
 addEventListener('keyup',e=>{keys.delete(e.code);if(actions.includes(e.code))attackHeld=false});
 addEventListener('blur',()=>{resetInput();if(playing&&ready&&!mode&&!winTimer)modal('pause')});

@@ -1,11 +1,16 @@
 const send=(o,status=200)=>Response.json(o,{status,headers:{'cache-control':'no-store'}})
 const fail=(message,status=400)=>send({message},status)
 const int=(n,a,b)=>Math.min(b,Math.max(a,Math.round(Number(n)||0)))
+const buttons=['roll',...raid.skillKeys,'potion','attack','tap']
 function clean(hero,id){
  const h=hero||{},name=String(h.name||'').replace(/[^ㄱ-ㅎㅏ-ㅣ가-힣a-zA-Z0-9_-]/g,'').slice(0,10)
  if(!name||!['warrior','mage','archer','rogue','guardian'].includes(h.job))return
- return {id,name,job:h.job,lv:int(h.lv,1,100),xp:int(h.xp,0,1679),armor:int(h.armor,0,30),power:int(h.power,10,260),
- hot:[0,1].map(i=>String(h.hot?.[i]||'').slice(0,16)),ranks:[0,1].map(i=>int(h.ranks?.[i],0,5))}
+ const slots=Array.isArray(h.hot)&&h.hot.length===2?2:raid.skillKeys.length
+ const profile={id,name,job:h.job,lv:int(h.lv,1,100),xp:int(h.xp,0,1679),armor:int(h.armor,0,30),power:int(h.power,10,260),
+ hot:Array.from({length:slots},(_,i)=>String(h.hot?.[i]||'').slice(0,16)),
+ ranks:Array.from({length:slots},(_,i)=>int(h.ranks?.[i],0,5))}
+ raid.expandPair(profile)
+ return profile
 }
 function member(hero,now){return {hero,seen:now,seq:-1,held:{},button:{}}}
 function randomCode(){
@@ -136,6 +141,8 @@ async function handle(request,db){
   const now=Date.now()
   if(!row||now-row.stamp>60000)return fail('파티가 종료됐거나 코드가 맞지 않습니다.',404)
   const r=JSON.parse(row.body)
+  for(const m of r.members)raid.expandPair(m.hero)
+  for(const p of r.game?.players||[])raid.expandPair(p)
   for(const m of r.members)if(now-m.seen>45000)removeMember(r,m.hero.id)
   if(!r.members.length)return fail('파티가 종료됐습니다.',404)
   let self=r.members.find(m=>m.hero.id===uid)
@@ -172,7 +179,7 @@ async function handle(request,db){
      }
      self.travel={x:t.x,y:t.y,epoch:t.epoch,budget:budget-accepted,at:now}
     }
-    for(const k of ['roll','q','r','potion','attack','tap'])if(input[k])self.button[k]=true
+    for(const k of buttons)if(input[k])self.button[k]=true
   }
   if(op==='leave')removeMember(r,uid)
   else if(op==='read'){

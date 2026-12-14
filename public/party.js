@@ -61,7 +61,7 @@ const party=(()=>{
   sheet(`<div class="sigil">${kitImg('party')}</div><h2>함께 떠나는 여정</h2>
   <p>2~5인 파티로 같은 필드를 탐험하고 여섯 봉인을 푸세요.</p>
   <div class="pick">${Object.entries(jobStats).map(([j,d])=>`<button data-job="${j}" aria-pressed="${j===job}">${iconFor(basicIcon(j))}<span>${d.name.split(' ')[0]}</span><small>Lv. ${load(j).lv}</small></button>`).join('')}</div>
-  <p id="loadout"></p><p class="expeditionNote">캐릭터의 성장과 장비는 솔로와 공유합니다. 협동 스토리는 별도로 저장됩니다.</p>
+  <div id="loadout" role="group" aria-label="스킬 장착"></div><p class="expeditionNote">캐릭터의 성장과 장비는 솔로와 공유합니다. 협동 스토리는 별도로 저장됩니다.</p>
   <label>모험가 이름<input id="nick" maxlength="10" placeholder="한글 · 영문 · 숫자" autocomplete="off"></label>
   <button id="createRaid" class="blood">파티 만들기</button>
   <div class="joinBox"><input aria-label="파티 코드" id="invite" maxlength="8" placeholder="파티 코드 8자리" autocapitalize="characters" autocomplete="off"><button id="joinRaid">참가하기</button></div>
@@ -72,7 +72,19 @@ const party=(()=>{
    job=j
    for(const b of root.querySelectorAll('[data-job]'))b.setAttribute('aria-pressed',b.dataset.job===job)
    const s=load(j)
-   end(jobStats[j].name+'  ·  '+s.hot.map(k=>skills[k][0]+(s.spells[k]?'':' Lv.'+skills[k][4])).join(' / '),'loadout')
+   const panel=$('loadout')
+   panel.innerHTML=s.hot.map((k,i)=>{
+    const options=disciplines[j].map(v=>`<option value="${v}" ${v===k?'selected':''} ${s.spells[v]?'':'disabled'}>${skills[v][0]}${s.spells[v]?'':' · Lv.'+skills[v][4]}</option>`).join('')
+    return `<label><strong>${skillKeys[i]}</strong><select aria-label="${skillKeys[i]} 스킬" ${s.lv<skills[disciplines[j][0]][4]?'disabled':''}>${options}</select></label>`
+   }).join('')
+   panel.querySelectorAll('select').forEach((box,i)=>box.onchange=()=>{
+    const current=load(j)
+    if(bindSkill(current,box.value,i)){
+     try{localStorage.setItem(saveKey(j),JSON.stringify(current));fx('equip')}
+     catch{end('스킬 장착을 저장하지 못했습니다. 저장 공간을 확인하세요.')}
+    }
+    pick(j)
+   })
   }
   for(const b of root.querySelectorAll('[data-job]'))b.onclick=()=>{pick(b.dataset.job);fx('ui')}
   pick(job)
@@ -247,11 +259,14 @@ const party=(()=>{
   }
  }
 
- const bindings={KeyJ:'attack',Space:'attack',KeyQ:'q',KeyR:'r',KeyF:'potion',KeyK:'roll',ShiftLeft:'roll',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}
+ // Keep the X skill distinct from the horizontal input axis.
+ const skillActions=['q','r','e','skillX']
+ const battleActions=[...skillActions,'potion','roll','attack']
+ const bindings={...Object.fromEntries(skillKeys.map((key,i)=>['Key'+key,skillActions[i]])),KeyJ:'attack',Space:'attack',KeyF:'potion',KeyK:'roll',ShiftLeft:'roll',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}
  function clearInput(){travel={x:0,y:0,epoch:travel.epoch+1};sampleAt=performance.now();ack={x:0,y:0};held.clear();axis.x=axis.y=0;taps={}}
  function press(k){
   recordTravel();held.add(k);if(k==='attack')taps.tap=true
-  if(['attack','q','r','roll','potion'].includes(k))taps[k]=true
+  if(battleActions.includes(k))taps[k]=true
   if(!busy)request();else urgent=true
  }
  addEventListener('keydown',e=>{
@@ -271,12 +286,12 @@ const party=(()=>{
  function controls(){
   const m=room.game.players.find(p=>p.id===room.id)
   root.className='battleUI';$('game').classList.add('raiding')
-  const slots=[['q','Q',m.hot[0]],['r','R',m.hot[1]],['potion','F','potion'],['roll','K','dodge'],['attack','J',basicIcon(job)]]
+  const slots=[...skillActions.map((action,i)=>[action,skillKeys[i],m.hot[i]]),['potion','F','potion'],['roll','K','dodge'],['attack','J',basicIcon(job)]]
   root.innerHTML=`<div id="squad"></div><div id="raidStage"></div>
   <div id="raidTools"><button id="raidMusic">${muted?'음소거':'♫'}</button>${room.game.campaign&&room.id===room.host?'<button id="saveCamp">귀환</button>':''}<button id="retreatRaid">퇴장</button></div>
   <div id="raidTip"></div><div id="raidMsg" role="status"></div>
-  <div id="pad"><i></i></div><div id="raidKeys">WASD 이동　·　J 공격 / 사용　·　K 회피　·　Q R 기술</div>
-  <div id="raidBtns">${slots.map(([key,letter,k],i)=>`<button data-action="${key}" id="act${key}" aria-label="${i<2?skills[k][0]:['물약','회피','공격'][i-2]}">${iconFor(k)}<small>${letter}</small><span></span></button>`).join('')}</div>`
+  <div id="pad"><i></i></div><div id="raidKeys">WASD 이동　·　J 공격 / 사용　·　K 회피　·　Q R E X 기술</div>
+  <div id="raidBtns">${slots.map(([key,letter,k],i)=>`<button data-action="${key}" id="act${key}" aria-keyshortcuts="${letter}" aria-label="${i<skillKeys.length?skills[k][0]:['물약','회피','공격'][i-skillKeys.length]}">${iconFor(k)}<small>${letter}</small><span></span></button>`).join('')}</div>`
   $('raidMusic').onclick=()=>{sound();end(muted?'음소거':'♫','raidMusic')}
   if($('saveCamp'))$('saveCamp').onclick=()=>{
    if($('saveCamp').textContent==='귀환'){end('다 같이 귀환','saveCamp');setTimeout(()=>end('귀환','saveCamp'),2800)}
@@ -395,9 +410,12 @@ const party=(()=>{
    const node=$(key);if(node._last!==value){node._last=value;node.innerHTML=value}
   }
   end(me.hp<=0?'동료의 소생 대기 중':down?'쓰러진 동료 곁에 머물러 소생':g.noticeUntil>g.time?g.notice:g.rest>0?'다음 적이 다가온다…':'','raidTip')
-  for(const [i,k] of ['q','r','potion','roll','attack'].entries()){
+  for(const [i,k] of battleActions.entries()){
    const b=$('act'+k)
-   const label=i<2?!me.ranks[i]?'Lv.'+skills[me.hot[i]][4]:me.timers[i]>0?Math.ceil(me.timers[i]):me.mp<skills[me.hot[i]][1]?'부족':'':i===2?(me.pot>0?Math.ceil(me.pot)+'초':'×'+me.potions):i===3&&me.stam<32?'부족':''
+   const ability=skills[me.hot[i]]
+   const label=ability?!me.ranks[i]?'Lv.'+ability[4]:me.timers[i]>0?Math.ceil(me.timers[i]):me.mp<ability[1]?'부족':''
+    :k==='potion'?(me.pot>0?Math.ceil(me.pot)+'초':'×'+me.potions):k==='roll'&&me.stam<32?'부족':''
+   b.classList.toggle('sealed',!!ability&&!me.ranks[i])
    if(b.lastElementChild.textContent!==String(label))b.lastElementChild.textContent=label;b.classList.toggle('pressed',held.has(k))
   }
  }

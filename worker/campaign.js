@@ -69,7 +69,7 @@ function grant(g,xp=0,gold=0,shard=0,item=''){
    p.atk+=.14;p.max+=2;p.hp=p.hp?min(p.max,p.hp+round(.23*p.max)):0
    if(p.job==='mage')p.maxMp=min(155,p.maxMp+2)
    p.mp=min(p.maxMp,p.mp+35)
-   for(let j=0;j<2;j++){
+   for(let j=0;j<p.hot.length;j++){
     const ability=raid.abilities[p.hot[j]]
     if(ability?.job===p.job&&p.lv>=ability.lv)p.ranks[j]=max(1,p.ranks[j])
    }

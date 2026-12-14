@@ -89,12 +89,22 @@ function gearDesc(k){
  const hit={mage:'미사일',archer:'화살',rogue:'베기',guardian:'타격'}[save.job];
  return [basic[save.job],'세 번째 '+hit+' 피해 증가','치명타 확률 +12%','명중 시 적의 이동 속도를 늦춘다.','세 번째 '+hit+' 피해 증가','강화 '+hit+' · 치명타 확률 +15%'][arms.indexOf(k)]
 }
+const skillKeys=['Q','R','E','X'],quickKeys=[...skillKeys,'F'];
+function bindSkill(s,k,i){
+ if(!Number.isInteger(i)||!skillKeys[i]||!disciplines[s.job].includes(k)||!s.spells[k]||s.hot[i]===k)return false;
+ const old=s.hot.indexOf(k);
+ if(old>=0)s.hot[old]=s.hot[i];
+ s.hot[i]=k;
+ return true
+}
 function syncSkills(s){
  const list=disciplines[s.job];
  s.spells=Object.fromEntries(list.map(k=>[k,s.lv>=skills[k][4]?clamp(s.spells?.[k]||1,1,5):0]));
- const pair=s.hot||[];
- s.hot=[0,1].map(i=>list.includes(pair[i])?pair[i]:list[i]);
- if(s.hot[0]===s.hot[1])s.hot[1]=list.find(k=>k!==s.hot[0]);
+ // Preserve assigned slots first, including custom two-slot saves.
+ const old=s.hot||[];
+ const slots=skillKeys.map((_,i)=>list.includes(old[i])&&old.indexOf(old[i])===i?old[i]:null);
+ const unused=list.filter(k=>!slots.includes(k));
+ s.hot=slots.map(k=>k||unused.shift());
  return s
 }
 function adaptSave(s,job){
@@ -141,7 +151,7 @@ function persist(){
 function earn(x,g){
  save.gold+=g;save.xp+=x;
  while(save.xp>=need()){save.xp-=need();save.lv++;save.points++;syncSkills(save);p.hp=min(life(),p.hp+round(life()*.24));p.mp=min(mana(),p.mp+35);fx('level');const k=currentSkills().find(k=>skills[k][4]===lvl());
- if(k){p.learn=skills[k][0]+' 습득'+(save.hot.includes(k)?' · '+(touch?'바로 사용 가능':save.hot[0]==k?'Q':'R'):' · 스킬 메뉴에서 장착');p.learnTime=4}
+ if(k){p.learn=skills[k][0]+' 습득'+(save.hot.includes(k)?' · '+(touch?'바로 사용 가능':skillKeys[save.hot.indexOf(k)]):' · 스킬 메뉴에서 장착');p.learnTime=4}
  msg('레벨 '+lvl()+' 달성 · 스킬 포인트 +1');burst(p.x,p.y-35,'#66fff3',24)}
 }
 function give(k,n=1){

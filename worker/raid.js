@@ -52,12 +52,25 @@ const raid=(()=>{
   };
   const abilities={};
   for(const job in jobs)for(const [key,cost,cd,lv] of jobs[job].slice(2))abilities[key]={job,cost,cd,lv};
+  // The X key needs its own wire name: input.x is the movement axis.
+  const skillKeys=['q','r','e','skillX'];
+  function expandPair(hero){
+    // Old room snapshots retain their first two bindings, ranks and cooldowns.
+    if(hero.hot.length!==2)return;
+    for(const [key,,,level] of jobs[hero.job].slice(2)){
+      if(hero.hot.includes(key))continue;
+      hero.hot.push(key);
+      hero.ranks.push(hero.lv>=level?1:0);
+      if(hero.timers)hero.timers.push(0);
+      if(hero.hot.length===skillKeys.length)break
+    }
+  }
   function player(info,slot,size,zone){
     const job=Object.hasOwn(jobs,info.job)?info.job:'warrior';
     const lv=round(num(info.lv,1,100));
     const power=round(num(info.power,8+lv*2,8+lv*2+50)),armor=round(num(info.armor,0,30));
-    const hot=[null,null],ranks=[0,0];
-    for(let i=0;i<2;i++){
+    const hot=skillKeys.map(()=>null),ranks=skillKeys.map(()=>0);
+    for(let i=0;i<skillKeys.length;i++){
       const k=info.hot?.[i],ability=abilities[k];
       if(ability?.job!==job||hot.includes(k))continue;
       hot[i]=k;
@@ -71,7 +84,7 @@ const raid=(()=>{
     return {id:info.id,slot,name:String(info.name||'').slice(0,24),job,hot,ranks,lv,power,armor,atk,
       x:478+slot%2*98,y:543+(slot-(size-1)/2)*90,hp,max:hp,mp,maxMp:mp,stam:100,
       dir:0,walk:false,sw:0,roll:0,hurt:0,inv:0,spin:0,guard:0,buff:0,combo:1,chain:0,
-      cd:0,lock:0,pendingSkill:null,snare:0,parry:0,shield:0,timers:[0,0],pot:0,potions:4,revive:0,damage:0};
+      cd:0,lock:0,pendingSkill:null,snare:0,parry:0,shield:0,timers:skillKeys.map(()=>0),pot:0,potions:4,revive:0,damage:0};
   }
   function start(players,zone){
     zone=round(num(zone,0,6));
@@ -420,7 +433,7 @@ const raid=(()=>{
   const timers=['roll','hurt','inv','chain','sw','guard','buff','cd','lock','snare','parry','shield','pot'];
   function heroTurn(s,p,input,dt){
     for(const k of timers)if(p[k]>0)p[k]=max(0,p[k]-dt);
-    for(let i=0;i<2;i++)p.timers[i]=max(0,p.timers[i]-dt);
+    for(let i=0;i<p.timers.length;i++)p.timers[i]=max(0,p.timers[i]-dt);
     if(p.hp<=0)return;
     const dx=num(input?.x,-1,1),dy=num(input?.y,-1,1),len=hypot(dx,dy);
     p.walk=len>.03;
@@ -443,8 +456,7 @@ const raid=(()=>{
       const {i,until}=p.pendingSkill;p.pendingSkill=null;
       if(s.time<=until)cast(s,p,i)
     }
-    if(input?.q)cast(s,p,0);
-    if(input?.r)cast(s,p,1);
+    for(let i=0;i<skillKeys.length;i++)if(input?.[skillKeys[i]])cast(s,p,i);
     if(p.roll>0)return;
     if(p.spin>0){
       const rogue=p.job==='rogue',size=rogue?104:178;
@@ -709,5 +721,5 @@ const raid=(()=>{
     if(!rescue(s,dt))s.phase='lose';
     else if(!s.campaign&&!s.foes.length)cleared(s)
   }
-  return {start,step,spawn,player,abilities,move}
+  return {start,step,spawn,player,abilities,move,skillKeys,expandPair}
 })();

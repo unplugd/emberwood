@@ -1,3 +1,4 @@
+import { testFourParty } from './four-party.mjs'
 import { createContext, runInContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -34,7 +35,7 @@ function fixture(t) {
       poll: (code, fields, status) => send('poll', code, fields, status)
     }
   }
-  return { post, tab, advance(ms) { now += ms } }
+  return { db:env.DB, post, tab, advance(ms) { now += ms } }
 }
 
 test('each browser keeps its identity when joining again and sees only its room', async t => {
@@ -95,7 +96,7 @@ test('in-flight joins, class restrictions, stale inputs and missing host', async
   const start = await host.send('start', code, { zone: 6 })
   const { round, game } = start
   assert.equal(game.zone, 6)
-  assert.deepEqual(game.players.map(p => p.ranks), [[5, 0], [5, 0]])
+  assert.deepEqual(game.players.map(p => p.ranks), [[5, 0, 1, 1], [5, 0, 1, 0]])
   await tab('mage').join(code, 400)
   assert.equal((await guest.join(code)).id, id)
   await host.send('zone', code, { zone: 0 }, 400)
@@ -324,7 +325,7 @@ function solo(job, lv = 5) {
   pointerId,button:0,clientX:85,clientY:50,isPrimary:pointerId===1,pointerType:'touch',preventDefault(){}
  })
  const key=code=>handlers.keydown({code,preventDefault(){}})
- return {hero,joy,save,down,key,element,reset:env.resetInput,step(n=1){while(n-->0)step()}}
+ return {hero,joy,save,down,key,element,bind:env.bindSkill,sync:env.syncSkills,reset:env.resetInput,step(n=1){while(n-->0)step()}}
 }
 
 test('solo: second touch casts immediately, third touch drinks without stealing the stick',()=>{
@@ -397,5 +398,41 @@ test('solo: all five classes can cast while moving and holding attack',()=>{
   const x=hero.x
   down('cast1',3);step(5)
   assert.ok(hero.walk && hero.x>x && hero.timers[skill]>0,job)
+ }
+})
+
+testFourParty(test,assert,fixture)
+
+test('solo: old custom pairs, swaps and replacements always yield four distinct class skills',()=>{
+ const {save,bind,sync}=solo('warrior',18)
+ save.hot=['quake','spin'];save.spells.quake=4
+ sync(save)
+ assert.deepEqual([...save.hot],['quake','spin','rush','parry'])
+ assert.equal(save.spells.quake,4)
+ assert.equal(bind(save,'quake',3),true)
+ assert.deepEqual([...save.hot],['parry','spin','rush','quake'])
+ assert.equal(bind(save,'roar',2),true)
+ assert.equal(bind(save,'nova',1),false)
+ assert.equal(bind(save,'spin',4),false)
+ assert.deepEqual([...sync(save).hot],['parry','spin','roar','quake'])
+ const low=solo('warrior',2)
+ assert.equal(low.bind(low.save,'quake',2),false)
+ low.down('cast2',2);low.key('KeyX')
+ assert.equal(low.hero.mp,100)
+})
+
+test('solo: four keyboard and touch skills cast while moving, with an independent potion',()=>{
+ for(const input of ['keyboard','touch']){
+  const {hero,save,key,down,step}=solo('guardian',14)
+  if(input==='touch')down('stick',1);else key('KeyD')
+  for(const [i,code] of ['Q','R','E','X'].entries()){
+   const x=hero.x
+   if(input==='touch')down('cast'+i,i+2);else key('Key'+code)
+   step(33)
+   assert.ok(hero.x>x && hero.walk && hero.timers[save.hot[i]]>0)
+  }
+  if(input==='touch')down('drink',6);else key('KeyF')
+  assert.equal(save.items.potion,3)
+  assert.equal(Object.keys(hero.timers).length,4)
  }
 })

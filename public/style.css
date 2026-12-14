@@ -154,11 +154,6 @@ kbd{padding:0 5px}#slash.usable{border-color:#83ffe0;box-shadow:0 0 0 3px #15413
 .travel{justify-content:space-between;text-align:left;margin:12px auto;gap:12px}
 #dialog .travel button{width:110px;flex-shrink:0}
 .feedback{position:sticky;bottom:0;margin:9px auto 0;background:#122733f0;color:#ffdf97;padding:6px;border-radius:4px;font-size:14px}
-.touch #quick{display:block;bottom:calc(var(--bottom) + 12px);right:calc(max(var(--pad),env(safe-area-inset-right)) + 7px)}
-.touch #quick button{position:absolute;border-radius:50%;width:52px;height:52px;padding:7px}
-.touch #quick small{display:none}.touch #quick b{border-radius:50%}
-.touch #cast0{right:4px;bottom:98px}.touch #cast1{right:79px;bottom:74px}.touch #drink{right:163px;bottom:0}
-.touch #dodge{right:calc(max(var(--pad),env(safe-area-inset-right)) + 103px)}
 @media(max-width:1000px){#keys{left:var(--pad);transform:none;gap:10px;padding:9px 18px}}
 @media(max-width:820px),(max-height:510px){
 #status{--size:49px}.bars{width:129px;gap:2px;padding:3px 4px 3px 13px}
@@ -175,15 +170,10 @@ nav{gap:8px}nav button{width:34px}#region{top:calc(var(--top) + 58px)}
 #dialog .grid{grid-template-columns:repeat(5,1fr)}#dialog .actions button{padding:9px 5px}
 #dialog .line{font-size:14px}.numbers{column-gap:9px}#dialog .record img{width:39px;height:39px}
 #notice{bottom:32%}#prompt{bottom:25%}
-.touch #drink{right:143px;bottom:0;width:45px;height:45px}
-.touch #dodge{right:calc(var(--pad) + 94px);width:52px;height:52px}
 .touch #stick{width:min(26vw,112px);bottom:calc(var(--bottom) + 20px)}
 }
-@media(max-width:365px){nav button{width:30px}.bars{width:96px}#status{--size:38px}.touch #drink{bottom:82px;right:139px}.touch #cast1{right:72px;bottom:80px}}
+@media(max-width:365px){nav button{width:30px}.bars{width:96px}#status{--size:38px}}
 @media(max-height:510px){
-.touch #quick button,.touch #dodge{width:45px;height:45px}
-.touch #cast0{bottom:79px;right:0}.touch #cast1{bottom:64px;right:63px}.touch #drink{bottom:0;right:137px}
-.touch #dodge{right:calc(max(var(--pad),env(safe-area-inset-right)) + 85px)}
 .touch #prompt{bottom:12%}.touch #notice{bottom:26%}
 }
 #radar{position:absolute;left:max(var(--pad),env(safe-area-inset-left));bottom:var(--bottom);width:clamp(150px,14vw,225px);padding:3px;overflow:hidden;opacity:.96}
@@ -207,3 +197,32 @@ body,html,#game{background:#090910}
 #game #loading{background:#100912}
 #game #bossbar i{background:linear-gradient(#ff7575,#9e1432 42%,#7e1634)}
 #game #slash{border-color:#ffb79b;background:radial-gradient(#84273a,#260f1e)}
+
+/* Identical left-to-right skill order in combat and the equipment sheet. */
+#dialog .equipRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
+#dialog .equipRow button{position:relative;flex-direction:column;gap:3px;padding:8px 0 4px;min-width:0}
+#dialog .equipRow strong{position:absolute;top:2px;left:4px;color:#ffe4a9;text-shadow:0 1px 4px #140910}
+#dialog .equipRow button.active{border-color:#f5c488;background:#603041;color:#ffe6ac;opacity:1}
+#dialog .equipRow button.active small{color:inherit}
+#dialog .equipRow small{font-size:13px;overflow-wrap:anywhere}
+#quick button{background:radial-gradient(#593445,#211521 75%);border-color:#dcb893;box-shadow:inset 0 0 0 2px #170f1e,0 3px 8px #080609bd}
+#quick small,#quick em{border-color:#ba9171;background:#1b101a;color:#ffe6ba}
+#quick button>*{pointer-events:none}
+@media(min-width:821px) and (max-width:1240px){#keys{bottom:calc(var(--bottom) + 84px);left:50%;transform:translateX(-50%);padding:6px 14px;gap:12px}}
+@media(max-width:820px){#keys{display:none}}
+:root{--skill-size:clamp(44px,13vw,54px);--skill-gap:clamp(7px,2.3vw,12px);--attack-size:clamp(64px,19vw,78px);--action-edge:max(13px,env(safe-area-inset-right));--action-base:calc(var(--bottom) + 9px)}
+.touch #quick{right:var(--action-edge);bottom:calc(var(--action-base) + var(--attack-size) + 14px);gap:var(--skill-gap);pointer-events:none}
+.touch #quick button,.touch #dodge{width:var(--skill-size);height:var(--skill-size);padding:7px;border-radius:50%;pointer-events:auto}
+.touch #quick b{border-radius:50%;font-size:17px}
+.touch #quick small{left:0;top:-7px;bottom:auto;border-radius:4px;font-size:12px;line-height:15px}
+.touch #drink small{display:none}
+.touch #quick #drink{position:absolute;left:0;bottom:calc(-1 * var(--attack-size) - 14px)}
+.touch #slash{right:var(--action-edge);bottom:var(--action-base);width:var(--attack-size);height:var(--attack-size)}
+.touch #dodge{bottom:var(--action-base);right:calc(var(--action-edge) + var(--attack-size) + var(--skill-gap))}
+@media(max-width:600px) and (orientation:portrait){
+ .touch #prompt,.touch #notice{bottom:calc(var(--action-base) + var(--attack-size) + var(--skill-size) + 40px)}
+ .touch #radar{bottom:calc(var(--action-base) + var(--attack-size) + var(--skill-size) + 95px)}
+}
+@media(max-height:510px){
+ :root{--skill-size:46px;--skill-gap:9px;--attack-size:62px;--action-base:max(10px,env(safe-area-inset-bottom))}
+}

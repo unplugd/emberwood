@@ -38,3 +38,9 @@
 @media(min-width:671px) and (max-height:550px){
  #party #fieldUI:not(.expanded) #fieldMap{top:calc(max(12px,env(safe-area-inset-top)) + 40px)}
 }
+@media(max-width:950px) and (orientation:portrait){
+ #fieldAction:not(:empty){bottom:calc(var(--action-base) + var(--attack-size) + var(--skill-size) + 32px)}
+}
+@media(max-height:370px){
+ #party #fieldUI:not(.expanded) #fieldMap{top:calc(max(12px,env(safe-area-inset-top)) + 43px);width:74px}
+}
