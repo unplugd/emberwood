@@ -123,8 +123,12 @@ function enter(g,i){
   Object.assign(data,{x:x0+(horizontal?spacing:0),y:y0+(horizontal?0:spacing),dir:back?.d==='N'?PI/2:-PI/2,
    hp:max(1,round((p.hp/p.max)*data.max)),mp:min(data.maxMp,p.mp),inv:1.3,damage:p.damage,potions:p.potions,pot:p.pot,timers:p.timers,
    loot:p.loot,xp:p.xp,prompt:'',lastTap:g.time-.75})
+  // Merge into the existing player to preserve spiritSeq and all active bonds.
   Object.assign(p,data)
-  for(const spirit of p.spirits||[]){spirit.x=p.x;spirit.y=p.y}
+  for(const spirit of p.spirits||[]){
+   const {dx,dy}=bond.offset(spirit)
+   spirit.x=p.x+dx;spirit.y=p.y+dy;spirit.attack=0
+  }
  })
  const prop=(type,x,y,id)=>g.props.push({x,y,type,id:i+':'+id})
  const chest=(x,y,k=0)=>prop('chest',x,y,k)

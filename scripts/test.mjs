@@ -313,7 +313,7 @@ function solo(job, lv = 5) {
   sounds:{unlock(){},fx(){}},img(){},initHeroes(){},requestAnimationFrame(){},
   performance,updateHud(){},localStorage:{setItem(){}}
  })
- for(const name of ['bond','game','battle','control']){
+ for(const name of ['bond','game','nav','battle','control']){
   runInContext(readFileSync('public/'+name+'.js','utf8'),env,{filename:name+'.js'})
  }
  const {hero,joy,save,step}=runInContext(`
@@ -326,7 +326,7 @@ function solo(job, lv = 5) {
   pointerId,button:0,clientX:85,clientY:50,isPrimary:pointerId===1,pointerType:'touch',preventDefault(){}
  })
  const key=code=>handlers.keydown({code,preventDefault(){}})
- return {hero,joy,save,down,key,element,earn:env.earn,bind:env.bindSkill,sync:env.syncSkills,reset:env.resetInput,step(n=1){while(n-->0)step()}}
+ return {hero,joy,save,down,key,element,spawn:env.spawn,world:code=>runInContext(code,env),earn:env.earn,bind:env.bindSkill,sync:env.syncSkills,reset:env.resetInput,step(n=1){while(n-->0)step()}}
 }
 
 test('solo: second touch casts immediately, third touch drinks without stealing the stick',()=>{
@@ -470,4 +470,89 @@ test('Hong follows, attacks nearby targets, stuns every third strike and expires
  assert.ok(hits[2].r>hits[0].r&&hits[2].d>hits[0].d)
  assert.ok(hits.every(({s},i)=>!!s===(i%3===2)))
  assert.equal(p.spirits.length,0)
+})
+
+test('solo: four independent wolves, no cost for overflowing, reuse only an expired slot',()=>{
+ const {hero,down,step}=solo('summoner',1)
+ for(let i=0;i<4;i++){
+  down('cast0',i+1);step(1)
+  assert.equal(hero.spirits.length,i+1)
+  assert.ok(hero.timers.callWolf>3.9)
+  step(401)
+ }
+ const wolves=hero.spirits.slice(),mp=hero.mp
+ assert.equal(new Set(wolves.map(w=>w.id)).size,4)
+ assert.equal(new Set(wolves.map(w=>[w.x,w.y].join())).size,4)
+ assert.ok(wolves[0].life<2&&wolves[3].life>13)
+ down('cast0',5);step()
+ assert.equal(hero.timers.callWolf,0);assert.ok(hero.mp>=mp)
+ assert.equal(hero.spirits.length,4)
+ step(200);assert.equal(hero.spirits.length,3)
+ down('cast0',6);step()
+ assert.equal(hero.spirits.length,4)
+ assert.equal(hero.spirits[0],wolves[1])
+ assert.equal(hero.spirits[3].slot,wolves[0].slot)
+ assert.notEqual(hero.spirits[3].id,wolves[0].id)
+})
+
+test('solo: wolf, raven and Hong share four places and do not block defensive skills',()=>{
+ const {hero,down,step}=solo('summoner',100)
+ for(const [i,slot] of [0,2,3,0].entries()){
+  down('cast'+slot,i+1);step(205)
+ }
+ assert.equal(hero.spirits.map(a=>a.kind).join(','),'wolf,raven,hong,wolf')
+ step(200)
+ const before=hero.mp
+ down('cast0',5);step()
+ assert.equal(hero.timers.callWolf,0);assert.ok(hero.mp>=before)
+ down('cast1',6);step()
+ assert.ok(hero.pactWard>0)
+})
+
+test('solo: an archer turns away from the closer hero to shoot a wolf and reacquires after death',()=>{
+ const {hero,spawn,step,down,world}=solo('summoner',1)
+ down('cast0',1);step()
+ const w=hero.spirits[0]
+ const e=spawn('archer',hero.x-40,hero.y,1)
+ Object.assign(e,{wait:0,seq:['shot'],hp:999,max:999})
+ Object.assign(w,{x:e.x-85,y:e.y,cd:5})
+ step()
+ assert.equal(e.wolfId,w.id);assert.equal(e.state,'warn');assert.ok(Math.cos(e.dir)<-.99)
+ step(85);assert.ok(w.hp<w.max);assert.equal(hero.hp,40)
+ world('p.spirits[0].hp=1;p.spirits[0].inv=0;shots.push({...p.spirits[0],speed:0,a:0,life:1})')
+ step(2)
+ assert.equal(hero.spirits.length,0)
+ Object.assign(e,{state:'idle',wait:0})
+ step();assert.equal(e.wolfId,undefined);assert.ok(Math.cos(e.dir)>.99)
+})
+
+test('solo: wolves stop a charge, splash damage still applies to nearby heroes',()=>{
+ const {hero,spawn,step,down,world}=solo('summoner',1)
+ down('cast0',1);step()
+ const w=hero.spirits[0],e=spawn('slime',hero.x-105,hero.y,1)
+ Object.assign(w,{x:e.x+50,y:e.y,cd:3})
+ Object.assign(e,{state:'attack',pattern:'dash',dir:0,range:155,duration:.25,wolfId:w.id})
+ step()
+ assert.ok(w.hp<w.max);assert.equal(hero.hp,40);assert.equal(e.state,'stun')
+ const hp=w.hp
+ world('p.spirits[0].inv=0; hazards.push({x:p.x,y:p.y,r:135,life:.005})')
+ step()
+ assert.ok(w.hp<hp&&hero.hp<40)
+})
+
+test('iPhone: party and invitation use native handlers without navigating off the bundled page',async()=>{
+ const sent=[]
+ const handlers={
+  party:{async postMessage(data){sent.push(JSON.parse(data));return {status:409,body:'{"message":"retry"}'}}},
+  copy:{async postMessage(url){sent.push(url)}}
+ }
+ const device=runInContext(readFileSync('public/device.js','utf8')+'\ndevice',createContext({
+  location:{protocol:'file:'},window:{webkit:{messageHandlers:handlers}},Response
+ }))
+ const res=await device.request({op:'poll'})
+ assert.equal(res.status,409);assert.equal(res.ok,false)
+ assert.equal((await res.json()).message,'retry')
+ device.historyCode('ABCDEF23')
+ await device.copy(device.invite('ABCDEF23'))
+ assert.deepEqual(sent,[{op:'poll'},'https://emberwood-whisper-kr.workspace-388863.chatgpt.site/#party=ABCDEF23'])
 })

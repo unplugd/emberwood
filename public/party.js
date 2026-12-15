@@ -11,7 +11,7 @@ const party=(()=>{
  const held=new Set(),axis={x:0,y:0}
  const end=(text,el='raidMsg')=>{const node=$(el);if(node&&node.textContent!==text)node.textContent=text}
  const iconFor=k=>kitImg(k)||icon(k)
- const url=code=>location.origin+location.pathname+'#party='+code
+ const url=device.invite
  const journalKey=()=>saveKey(job)+'-coop-story'
  let checkpointStamp,latestCheckpoint,earnedStamp='',saveFault=false,rtt=110,urgent=false
  function resume(){
@@ -90,7 +90,7 @@ const party=(()=>{
   pick(job)
   $('createRaid').onclick=()=>enterRoom('create')
   $('joinRaid').onclick=()=>enterRoom('join')
-  $('backRaid').onclick=()=>{busy=false;active++;clearTimeout(timer);root.hidden=true;root.innerHTML='';$('game').inert=false;history.replaceState(null,'',location.pathname+location.search);showHeroes()}
+  $('backRaid').onclick=()=>{busy=false;active++;clearTimeout(timer);root.hidden=true;root.innerHTML='';$('game').inert=false;device.historyCode();showHeroes()}
   if(code){$('joinRaid').className='blood';$('createRaid').className=''}
   end(note)
   if(code&&reload){
@@ -120,9 +120,9 @@ const party=(()=>{
  function leave(message=''){
   try{sessionStorage.removeItem('ember-room')}catch{}
   active++;clearTimeout(timer);pending=null;busy=false
-  if(room)fetch('/api/party',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'leave',token,code:room.code})}).catch(()=>{})
+  if(room)device.request({op:'leave',token,code:room.code}).catch(()=>{})
   coopStory.close();fieldView.dispose();cancelAnimationFrame(raf);clearInput();room=null;frames.clear();terrain?.close?.();terrain=null;floorName='';lastSong=-1
-  history.replaceState(null,'',location.pathname+location.search)
+  device.historyCode()
   sounds.setArea(10);open(message)
  }
  function award(r){
@@ -159,7 +159,7 @@ const party=(()=>{
   const controller=new AbortController(),cancel=setTimeout(()=>controller.abort(),6500)
   let retry=false
   try{
-   const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal})
+   const res=await device.request(payload,controller.signal)
    const obj=await res.json()
    if(stamp!==active)return
    if(!res.ok){
@@ -169,7 +169,7 @@ const party=(()=>{
    }
    if(!room){
     try{localStorage.setItem('ember-party-pref',JSON.stringify({name:nick,job}))}catch{}
-    history.replaceState(null,'',url(obj.code));fx('portal')
+    device.historyCode(obj.code);fx('portal')
    }
    const old=room?.game
    if(obj.game?.campaign&&!obj.game.rocks&&old?.area===obj.game.area)obj.game.rocks=old.rocks
@@ -240,7 +240,7 @@ const party=(()=>{
    <p id="zoneTargets">${z===6?'망각의 거신 발칸':fBoss[z][1]}　→　${lastBoss[z]}</p>`}
    <button class="blood" id="beginRaid" ${leader&&members.length>1?'':'disabled'}>${members.length<2?'동료를 기다리는 중':leader?story?'스토리 시작':'원정 시작':'파티장이 출발을 준비 중'}　${members.length} / 5</button>
    <button class="link" id="exitRaid">파티 나가기</button>`)
-   $('inviteCopy').onclick=async()=>{try{await navigator.clipboard.writeText(url(code));end('초대 링크를 복사했습니다.')}catch{end('친구에게 코드 '+code+' 를 보내세요.')}}
+   $('inviteCopy').onclick=async()=>{try{await device.copy(url(code));end('초대 링크를 복사했습니다.')}catch{end('친구에게 코드 '+code+' 를 보내세요.')}}
    $('storyMode').onclick=()=>request('zone',{kind:'story',zone:z})
    $('raidMode').onclick=()=>request('zone',{kind:'raid',zone:z})
    if($('raidZone'))$('raidZone').onchange=e=>request('zone',{zone:+e.target.value})
@@ -376,7 +376,8 @@ const party=(()=>{
    next.set(a.id,predicted)
   }
   for(const owner of g.players)for(const spirit of owner.spirits||[]){
-   const id=owner.id+':'+spirit.kind,last=frames.get(id)||spirit,f=1-Math.exp(-dt*15)
+   if(!bond.living(spirit))continue
+   const id=spirit.id||owner.id+':'+spirit.kind,last=frames.get(id)||spirit,f=1-Math.exp(-dt*15)
    next.set(id,{...spirit,id,x:last.x+(spirit.x-last.x)*f,y:last.y+(spirit.y-last.y)*f})
   }
   frames=next
@@ -423,7 +424,8 @@ const party=(()=>{
     b.dataset.skill=me.hot[i];b.innerHTML=iconFor(me.hot[i])+'<small>'+skillKeys[i]+'</small><span></span>'
     b.setAttribute('aria-label',ability[0])
    }
-   const label=ability?!me.ranks[i]?'Lv.'+ability[4]:me.timers[i]>0?Math.ceil(me.timers[i]):me.mp<ability[1]?'부족':''
+   if(ability&&me.job==='summoner')packBadge(b,me,me.hot,i)
+   const label=ability?!me.ranks[i]?'Lv.'+ability[4]:me.timers[i]>0?Math.ceil(me.timers[i]):!bond.canCast(me,me.hot[i])?'최대':me.mp<ability[1]?'부족':''
     :k==='potion'?(me.pot>0?Math.ceil(me.pot)+'초':'×'+me.potions):k==='roll'&&me.stam<32?'부족':''
    b.classList.toggle('sealed',!!ability&&!me.ranks[i])
    if(b.lastElementChild.textContent!==String(label))b.lastElementChild.textContent=label;b.classList.toggle('pressed',held.has(k))

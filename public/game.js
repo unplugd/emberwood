@@ -57,7 +57,7 @@ const skills={
  judgment:['심판의 망치',36,9,'전투 망치로 땅을 내려쳐 넓은 범위의 적을 기절시킨다.',18]
 };
 const summonSkills={
- callWolf:['달빛 늑대','18초 동안 적을 추적하고 물어뜯는 늑대를 부른다.'],
+ callWolf:['달빛 늑대','한 번에 늑대 한 마리를 불러 18초간 주변 적의 공격을 유도한다. 늑대는 체력이 다하면 사라진다.'],
  pactWard:['수호의 매듭','방울을 울려 4초 이상 받는 피해를 45% 줄인다.'],
  callRaven:['밤까마귀','20초 동안 하늘에서 적 무리를 덮치는 까마귀를 부른다.'],
  pactMend:['치유의 종','자신과 가까운 파티원의 체력을 회복한다. 강화할수록 회복량이 늘어난다.'],
@@ -231,6 +231,9 @@ function objective(){
 }
 function regionPhoto(i){return i===7?'glade':i===54?'abyss':i%9===1?['ruins','sand','maple','ice','lava','ruins'][floor(i/9)]:null}
 async function imageFor(name){
+ if(location.protocol==='file:'){
+  const image=new Image();image.src='./'+name+'.webp';await image.decode();return image
+ }
  const response=await fetch('./'+name+'.webp',{cache:'force-cache'});if(!response.ok)throw Error('area');
  const blob=await response.blob();
  if(typeof createImageBitmap==='function'){try{return await createImageBitmap(blob)}catch{}}
@@ -270,7 +273,10 @@ async function enter(i,how='walk'){
  if(old&&['walk','warp'].includes(how)){p.hp=clamp(old.hp,1,life());p.mp=clamp(old.mp,0,mana());p.timers=old.timers;p.pot=old.pot;
   if(isSummoner()){
    p.pactWard=old.pactWard;p.pactHunt=old.pactHunt;
-   p.spirits=(old.spirits||[]).map(a=>({...a,x:x+bond.specs[a.kind].dx,y:y+bond.specs[a.kind].dy,attack:0}))
+   p.spiritSeq=old.spiritSeq;
+   p.spirits=(old.spirits||[]).filter(bond.living).map(a=>{
+    const {dx,dy}=bond.offset(a);return {...a,x:x+dx,y:y+dy,attack:0}
+   })
   }
  }
  if(field)populateField(mx,my);else populateArena();wakeWave();

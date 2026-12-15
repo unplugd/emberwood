@@ -87,7 +87,7 @@ const fieldView=(()=>{
    if(o.type==='gate')marker(o,o.locked?'#c17b85':'#f5e6bd',6,'diamond')
    else marker(o,o.type==='rune'?'#de9bff':'#e2a04a',4,'diamond')
   }
-  for(const a of frames.values())if(a.kind&&a.hp>0&&!a.sleep)marker(a,pinColor.enemy,a.big?8:4)
+  for(const a of frames.values())if(!a.spirit&&a.kind&&a.hp>0&&!a.sleep)marker(a,pinColor.enemy,a.big?8:4)
   if(g.focus){
    m.strokeStyle='#fff7c2';m.lineWidth=2.5;m.beginPath()
    m.arc(g.focus.x*sx,g.focus.y*sy,12+2*sin(clock*5),0,T);m.stroke()

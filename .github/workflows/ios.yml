@@ -1,0 +1,17 @@
+name: iPhone build check
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'public/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ios/testflight.sh check

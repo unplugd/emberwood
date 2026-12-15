@@ -165,4 +165,107 @@ export function testSummonParty(test,assert,fixture){
   const end=await allUse('skillX')
   assert.ok(end.every(p=>p.spirits.length===0&&p.timers[3]>0))
  })
+
+ test('story: each summoner can build a four-wolf pack, keep it across gates and refill open slots',async t=>{
+  const {tab,advance,db}=fixture(t)
+  const team=Array.from({length:5},()=>{
+   const player=tab('summoner',['callWolf','callRaven','pactWard','hong'])
+   Object.assign(player.hero,{lv:100,ranks:[1,1,1,1]})
+   return player
+  })
+  const [host,guest]=team
+  const {code}=await host.create()
+  for(const member of team.slice(1))await member.join(code)
+  const {round}=await host.send('start',code,{kind:'story',checkpoint:{at:7,seen:{0:true},done:{7:true}}})
+  let seq=0
+  async function tick(ms){
+   while(ms>500){advance(500);await host.poll(code);ms-=500}
+   advance(ms)
+   return (await guest.poll(code,{compact:true})).game
+  }
+  async function press(key,who=team){
+   ++seq
+   for(const player of who)await player.poll(code,{round,seq,input:{[key]:true}})
+   return tick(50)
+  }
+  let game
+  for(let i=1;i<=4;i++){
+   if(i>1)await tick(4050)
+   game=await press('q')
+   for(const a of game.players){
+    assert.equal(a.spirits.length,i)
+    assert.ok(a.spirits.every(w=>w.kind==='wolf'&&w.hp===w.max&&w.hp>0&&w.id))
+    assert.ok(a.spirits[i-1].life>17.9&&a.spirits[i-1].life<=18)
+    if(i>1)assert.ok(a.spirits[i-2].life<a.spirits[i-1].life-4)
+   }
+  }
+  const ids=a=>a.spirits.map(w=>w.id)
+  assert.equal(new Set(game.players.flatMap(ids)).size,20)
+  const before=await tick(4050)
+  for(const key of ['q','r','skillX']){
+   const blocked=await press(key,[host])
+   assert.deepEqual(ids(blocked.players[0]),ids(before.players[0]))
+   assert.deepEqual(blocked.players[0].timers,[0,0,0,0])
+   assert.ok(blocked.players[0].mp>=before.players[0].mp)
+  }
+  await editRoom(db,code,g=>Object.assign(g.players[0],{x:850,y:250}))
+  const moved=await press('tap',[host])
+  assert.equal(moved.area,4)
+  assert.deepEqual(moved.players.map(ids),before.players.map(ids))
+  const expired=await tick(1700)
+  for(const [i,a] of expired.players.entries())assert.deepEqual(ids(a),ids(before.players[i]).slice(1))
+  const added=await press('r',[host])
+  assert.deepEqual(added.players[0].spirits.map(w=>w.kind),['wolf','wolf','wolf','raven'])
+  assert.equal(added.players[1].spirits.length,3)
+  const mixed=await tick(350)
+  const stillFull=await press('q',[host])
+  assert.equal(stillFull.players[0].spirits.length,4)
+  assert.equal(stillFull.players[0].timers[0],0)
+  assert.ok(stillFull.players[0].mp>=mixed.players[0].mp)
+ })
+
+ test('raid: an archer prefers the wolf to closer players, injures it and returns to players after its death',async t=>{
+  const {tab,advance,db}=fixture(t)
+  const host=tab('summoner',['callWolf','pactWard','callRaven','pactMend']),guest=tab('guardian')
+  const {code}=await host.create()
+  await guest.join(code)
+  const {round}=await host.send('start',code,{kind:'raid'})
+  async function tick(ms){
+   advance(ms)
+   return (await guest.poll(code)).game
+  }
+  await host.poll(code,{round,seq:1,input:{q:true}})
+  await tick(50)
+  // Players to the left, wolf to the right. Facing and actual damage must agree.
+  await editRoom(db,code,g=>{
+   const [a,b]=g.players
+   Object.assign(a,{x:640,y:550,inv:0})
+   Object.assign(b,{x:590,y:550,inv:0})
+   Object.assign(a.spirits[0],{x:780,y:550})
+   g.foes.length=1
+   Object.assign(g.foes[0],{kind:'archer',x:700,y:550,hp:1000,max:1000,state:'walk',wait:0,turn:0})
+  })
+  const aimed=await tick(50)
+  const [archer]=aimed.foes,wolf=aimed.players[0].spirits[0]
+  assert.equal(archer.wolfId,wolf.id)
+  assert.equal(archer.pattern,'shot')
+  assert.equal(archer.state,'warn')
+  assert.ok(Math.cos(archer.dir)>.9)
+  await tick(500)
+  const hit=await tick(500)
+  const wounded=hit.players[0].spirits[0]
+  assert.ok(wounded.hp<wolf.hp&&wounded.hp>0)
+  assert.deepEqual(hit.players.map(p=>p.hp),aimed.players.map(p=>p.hp))
+  await tick(400)
+  await editRoom(db,code,g=>{
+   const w=g.players[0].spirits[0]
+   g.shots=[{x:w.x,y:w.y,speed:0,a:0,life:1,damage:999,friendly:false}]
+  })
+  const gone=await tick(100)
+  assert.deepEqual(gone.players[0].spirits,[])
+  await editRoom(db,code,g=>Object.assign(g.foes[0],{state:'walk',wait:0,turn:0}))
+  const retargeted=await tick(50)
+  assert.equal(retargeted.foes[0].state,'warn')
+  assert.ok(Math.cos(retargeted.foes[0].dir)<-.9)
+ })
 }

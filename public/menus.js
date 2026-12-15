@@ -32,6 +32,12 @@ function nextReturn(){
  for(let q of returns)remaining=min(remaining,q.spot?q.arrive-stageTime:(q.due-now)/1000);
  return max(0,Math.ceil(remaining))
 }
+function packBadge(b,hero,hot,index){
+ const slot=hot.findIndex(key=>key==='callWolf'||key==='callRaven'||key==='hong');
+ if(slot!==index){if(b.dataset.pack)delete b.dataset.pack;return}
+ const count='소환 '+bond.count(hero)+'/'+bond.cap;
+ if(b.dataset.pack!==count)b.dataset.pack=count
+}
 function liveHud(){
  const ticker=$('returnClock'),next=nextReturn();
  const value=next===null?'':next?'↻  재등장 '+next+'초':'↻  재등장 대기';
@@ -45,7 +51,8 @@ function liveHud(){
  learn.hidden=!(p.learnTime>0);if(!learn.hidden&&learn.textContent!==p.learn)learn.textContent=p.learn;
  $('notice').style.opacity=toast>0?1:0;$('prompt').style.opacity=near&&!toast?1:0;$('keys').style.opacity=activeTime>9?0:1;
  for(let i=0;i<quickKeys.length;i++){
- const potion=i===skillKeys.length,k=save.hot[i],b=$(potion?'drink':'cast'+i),cd=potion?p.pot:p.timers[k],v=b.querySelector('b'),txt=!potion&&!canUse(k)?'Lv.'+skills[k][4]:cd>0?Math.ceil(cd):'';
+ const potion=i===skillKeys.length,k=save.hot[i],b=$(potion?'drink':'cast'+i),cd=potion?p.pot:p.timers[k],v=b.querySelector('b'),txt=!potion&&!canUse(k)?'Lv.'+skills[k][4]:cd>0?Math.ceil(cd):!potion&&!bond.canCast(p,k)?'최대':'';
+ if(!potion)packBadge(b,p,save.hot,i);
  if(v.textContent!==String(txt))v.textContent=txt;
  b.classList.toggle('dim',potion?!save.items.potion:p.mp<skills[k][1])
  }
@@ -89,7 +96,7 @@ function skillPage(){
    const current=save.hot[j],chosen=current===k;
    return btn('bind:'+j,img(current)+'<strong>'+letter+'</strong><small>'+(chosen?'장착 중':open?'장착':skills[current][0])+'</small>',chosen?'active':'',!open||chosen,letter+' · '+skills[current][0]+(chosen?' 장착 중':open?' 자리에 '+title+' 장착':''))
  }).join('')+'</div>'+
- '<small class="training">'+(isSummoner()?'부적을 맞히면 공명이 5씩 회복됩니다. 같은 소환수를 다시 부르면 지속 시간이 초기화됩니다.':isMage()?'마법 미사일은 마나를 소모하지 않습니다.':'기본 공격을 맞히면 투지가 6씩 회복됩니다.')+'<br>레벨이 오르면 1P를 받아 기술을 5단계까지 강화할 수 있습니다.</small>'
+ '<small class="training">'+(isSummoner()?'부적을 맞히면 공명이 5씩 회복됩니다. 늑대·까마귀·홍이장군은 합쳐서 최대 4마리입니다. 늑대는 부를 때마다 한 마리씩 늘어납니다.':isMage()?'마법 미사일은 마나를 소모하지 않습니다.':'기본 공격을 맞히면 투지가 6씩 회복됩니다.')+'<br>레벨이 오르면 1P를 받아 기술을 5단계까지 강화할 수 있습니다.</small>'
 }
 function questPage(){
  let hunted=save.done[base()+6],trial=save.done[base()+8],paid=save.contracts[zone];

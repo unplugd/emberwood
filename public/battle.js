@@ -144,14 +144,33 @@ function strike(e,d,a,push=0,skill=false){
  }
  if(e.hp<=0)kill(e)
 }
+function rawDamage(o,factor){
+ const powerLevel=o.level||monsterLevel(boss?.big||0);
+ return (area===7?21:23+powerLevel*2.17)*factor+save.loop*11
+}
+function biteBack(w,o,factor){
+ const damage=round(rawDamage(o,factor)*rules().damage);
+ if(bond.hurt(w,damage)){
+  label(w,'−'+damage,'#ffac80');lastCombat=3;
+  if(w.hp<=0)burst(w.x,w.y-20,'#6ff7e7',10)
+ }
+}
+function hitPack(o,center,r,factor,shot=false){
+ if(!p.spirits?.length)return false;
+ for(const w of p.spirits){
+  if(w.kind!=='wolf'||!bond.living(w)||dist(center,w)>(shot?w.r+10:r)||!clearSight(center,w))continue;
+  biteBack(w,o,factor);
+  if(shot)return true
+ }
+ return false
+}
 function hurt(o,factor=1){
  if(p.inv>0||p.roll>0||p.hp<=0||winTimer||mode)return;
  if(p.parry>0&&!isMage()){
   p.parry=0;p.inv=.46;p.mp=min(mana(),p.mp+20);fx('guard');
   strikeAround(217,p.counter,295,.7);pulse(p.x,p.y-23,217,'#ffeba4','spin');label(p,'반격!');return
  }
- const powerLevel=o.level||monsterLevel(boss?.big||0);
- let damage=round(max(13,(area===7?21:23+powerLevel*2.17)*factor-armor()*.69+save.loop*11)*rules().damage*(p.fury>0?.8:(p.brace>0||p.pactWard>0)?.55:1));
+ let damage=round(max(13,rawDamage(o,factor)-armor()*.69)*rules().damage*(p.fury>0?.8:(p.brace>0||p.pactWard>0)?.55:1));
  p.hp=max(0,p.hp-damage);p.inv=wears('shield')?.98:.58;p.hurt=.22;shake=6;fx('hurt');lastCombat=3;label(p,'−'+damage,'#ff7878');
  let a=angle(o,p);p.vx=240*cos(a);p.vy=240*sin(a);
  if(p.hp<=0){p.spirits=[];fx('lose');persist();modal('dead')}
@@ -304,6 +323,7 @@ function cast(i){
  if(!canUse(k)){if(skills[k])msg('Lv. '+skills[k][4]+'에 '+skills[k][0]+' 습득',1);return}
  const [name,cost,cd]=skills[k],lv=save.spells[k];
  if(p.timers[k]>0)return;
+ if(isSummoner()&&!bond.canCast(p,k)){msg('소환 한도 4/4 · 빈자리가 필요합니다.',1.2);return}
  if(p.mp<cost){msg(isMage()?'마나가 부족하다.':'기본 공격으로 '+(isSummoner()?'공명을':'투지를')+' 모으세요.',.85);return}
  // Only buffer near the end of an action. Recheck the target and cost on use.
  const wait=max(lock,p.roll,p.spin||0,p.flurry||0);
@@ -320,7 +340,7 @@ function cast(i){
  fx(skillSound[k]||k);
  let amount=atk()*(1.56+.44*lv),a=target?angle(p,target):p.dir;
  if(isSummoner()){
-  bond.cast(p,k,lv);
+  bond.cast(p,k,lv,life());
   if(k==='pactMend'){
    const heal=min(life()-p.hp,round(life()*(.14+.025*lv)));p.hp+=heal;label(p,'+'+heal,'#99ffc2')
   }else label(p,name,k==='hong'?'#ffd395':'#a9ffe3');
@@ -422,7 +442,7 @@ function reachOf(e,k){
  if(k==='burst')return e.big?344:238;
  return e.big?590:520
 }
-function pickMove(e,d,sight){
+function pickMove(e,d,sight,prey){
  let choice=null,best=-1;
  for(let k of e.seq){
   if(d>reachOf(e,k)||(!sight&&k!=='meteor'))continue;
@@ -431,19 +451,19 @@ function pickMove(e,d,sight){
   if(k==='smash'&&d<133)score+=.85;
   if(k==='burst'&&d<180)score+=.6;
   if(k==='dash'&&d>196)score+=.8;
-  if(k==='meteor'&&(!sight||p.sw>0))score+=.55;
-  if(k==='web'&&!p.snare)score+=.5;
+  if(k==='meteor'&&(!sight||prey.sw>0))score+=.55;
+  if(k==='web'&&!prey.snare)score+=.5;
   if(k==='fan'&&d<230)score+=.6;
   if(score>best){choice=k;best=score}
  }
  return choice
 }
-function windUp(e,k,d){
+function windUp(e,k,d,prey){
  const big=!!e.big,tempo=rules().tempo*(1+min(.14,e.level*.005));
  lastCombat=max(lastCombat,2.5);e.guard=false;e.pattern=k;e.step++;
  const lead=(k==='smash'||k==='burst'?0:k==='dash'?.23:k==='meteor'?.32:min(.47,d/800))/tempo;
- const aim={x:p.x+p.dx*lead,y:p.y+p.dy*lead};
- if(!allowed(aim.x,aim.y)||k!=='meteor'&&!clearSight(e,aim)){aim.x=p.x;aim.y=p.y}
+ const aim={x:prey.x+(prey.dx||0)*lead,y:prey.y+(prey.dy||0)*lead};
+ if(!allowed(aim.x,aim.y)||k!=='meteor'&&!clearSight(e,aim)){aim.x=prey.x;aim.y=prey.y}
  e.dir=angle(e,aim);e.target=k==='meteor'?aim:null;
  e.range=k==='smash'?reachOf(e,k)+32:k==='meteor'?(big?147:108):min(reachOf(e,k)+54,dist(e,aim)+85);
  let delay=k==='meteor'?.77:k==='smash'?.59:k==='dash'?.51:.49;
@@ -454,6 +474,7 @@ function windUp(e,k,d){
  state(e,'warn',max(.36,delay/tempo))
 }
 function recover(e){
+ e.wolfId=undefined;
  // One quick follow-up, then a committed opening for a counter.
  e.follow=!e.follow&&(e.big?(e.angry||e.step%3===1):e.level>=10&&e.step%4===1);
  const recovery=e.follow?.17:e.big?(e.angry?.52:.64):e.ranged?.28:.43;
@@ -465,7 +486,12 @@ function ai(e,dt){
  const big=!!e.big,tempo=rules().tempo*(1+min(.14,e.level*.005));
  e.flash-=dt;e.frozen-=dt;e.slow-=dt;e.exposed=(e.exposed||0)-dt;
  if(e.frozen>0){e.guard=false;return}
- let d=dist(p,e);
+ // Commit to the telegraphed direction, then reacquire a living target.
+ const committed=e.state==='warn'||e.state==='attack';
+ const wolf=p.spirits?.length?(committed?bond.findWolf([p],e.wolfId):bond.taunt(e,[p])):null;
+ const prey=wolf||p;
+ e.wolfId=wolf?.id;
+ let d=dist(prey,e);
  if(field&&d>1080&&slot!==8){
   if(e.awake){e.awake=e.guard=e.follow=false;state(e,'idle');e.wait=.45}
   if(hypot(e.hx-e.x,e.hy-e.y)>48)steerMob(e,e.hx,e.hy,e.speed,dt)
@@ -476,7 +502,7 @@ function ai(e,dt){
  e.vx*=Math.exp(-11*dt);e.vy*=Math.exp(-11*dt);
  if(e.big>=2&&e.awake&&d<740){
   e.special=(e.special??2.8)-dt*tempo;
-  if(e.special<=0){lastCombat=max(lastCombat,2.5);special(e);e.special=e.angry?3.2:4.6}
+  if(e.special<=0){lastCombat=max(lastCombat,2.5);special(e,prey);e.special=e.angry?3.2:4.6}
  }
  if(big&&e.hp<e.max*.5&&!e.angry){
   e.angry=true;fx('boss');burst(e.x,e.y-64,'#fa68cb',28);
@@ -494,7 +520,7 @@ function ai(e,dt){
   if(e.age<e.duration)return;
   if(e.pattern==='dash'){state(e,'attack',(big?.34:.255)/tempo);return}
   if(e.pattern==='smash'||e.pattern==='meteor'){
-   let o=e.target||e;pulse(o.x,o.y,e.range,'#ff9468','ring',.3);if(dist(p,o)<e.range)hurt(e,big?1.38:1.08);
+   let o=e.target||e;pulse(o.x,o.y,e.range,'#ff9468','ring',.3);hitPack(e,o,e.range,big?1.38:1.08);if(dist(p,o)<e.range)hurt(e,big?1.38:1.08);
    shake=4;burst(o.x,o.y,'#ff9488',19,280);fx('hit')
   }else{
    let count={burst:e.angry?18:big?14:9,fan:big?7:3,shot:1,web:5}[e.pattern];
@@ -506,14 +532,17 @@ function ai(e,dt){
  }
  if(e.state==='attack'){
   let step=e.range*min(dt,e.duration-e.age+dt)/e.duration;
-  move(e,cos(e.dir)*step,sin(e.dir)*step);if(dist(e,p)<e.r+23)hurt(e,big?1.21:1);
+  move(e,cos(e.dir)*step,sin(e.dir)*step);
+  if(wolf&&dist(e,wolf)<e.r+wolf.r){biteBack(wolf,e,big?1.21:1);recover(e);return}
+  hitPack(e,e,e.r+23,big?1.21:1);
+  if(dist(e,p)<e.r+23)hurt(e,big?1.21:1);
   if(e.age>=e.duration)recover(e);return
  }
  if(e.state==='stun'){
   if(e.age>=e.duration){state(e,'idle');e.wait=(e.follow?.06:big?.24:e.ranged?.58:.34)/tempo}
   return
  }
- if(!e.awake&&(d<(big||slot===8?880:area===7?345:655))){
+ if(!e.awake&&(wolf||d<(big||slot===8?880:area===7?345:655))){
   e.awake=true;
   if(area!==7)for(let ally of foes)if(!ally.awake&&!ally.sleep&&dist(ally,e)<380&&dist(ally,p)<810){
    ally.awake=true;ally.wait=.65+random()*.3
@@ -523,23 +552,23 @@ function ai(e,dt){
   if(hypot(e.hx-e.x,e.hy-e.y)>65){steerMob(e,e.hx,e.hy,e.speed,dt);return}
   let m=clock*.91+e.seed,dx=e.hx+31*cos(m)-e.x,dy=e.hy+20*sin(m*1.4)-e.y;move(e,dx*dt,dy*dt);e.dir=dx>0?0:PI;return
  }
- e.dir=angle(e,p);
- const sight=clearSight(e,p),speed=(big?231:e.speed*1.58)*tempo*(e.angry?1.19:1)*(e.slow>0?.56:1);
+ e.dir=angle(e,prey);
+ const sight=clearSight(e,prey),speed=(big?231:e.speed*1.58)*tempo*(e.angry?1.19:1)*(e.slow>0?.56:1);
  const inView=abs(e.x-p.x)<width/zoom*.5+10&&abs(e.y-p.y)<height/zoom*.5+20;
  if(e.wait<=0&&inView){
-  let k=pickMove(e,d,sight);
+  let k=pickMove(e,d,sight,prey);
   if(k){
    if(!big&&foes.some(a=>a!==e&&a.state==='warn'&&a.age<.23/tempo)){e.wait=.14;return}
-   windUp(e,k,d);return
+   windUp(e,k,d,prey);return
   }
  }
  e.guard=e.armored&&e.exposed<=0&&sight&&d<440;
- let x=p.x,y=p.y,rate=1;
+ let x=prey.x,y=prey.y,rate=1;
  if(e.rally>0){e.rally-=dt;if(d>420)rate=1.75}
  const a=e.dir+e.side*PI/2;
  // Intercept a fleeing target or close on a recent potion user.
- const retreat=(p.dx*cos(e.dir)+p.dy*sin(e.dir))>145;
- if(!e.ranged&&d>210&&(retreat||p.pot>4.5||isRanged()&&p.sw>0)){
+ const retreat=!wolf&&(p.dx*cos(e.dir)+p.dy*sin(e.dir))>145;
+ if(!wolf&&!e.ranged&&d>210&&(retreat||p.pot>4.5||isRanged()&&p.sw>0)){
   rate=max(rate,e.agile?1.55:1.32);
   if(d>280&&e.slow<=0)rate=max(rate,min(2.35,343/speed))
  }
@@ -550,8 +579,8 @@ function ai(e,dt){
   if(!allowed(x,y)){e.side*=-1;x=e.x-cos(a)*95;y=e.y-sin(a)*95}
  }else if(e.agile&&d>140&&sight&&!e.follow){
   const flank=min(152,d*.46);
-  x+=cos(a)*flank+p.dx*.26;y+=sin(a)*flank+p.dy*.26;
-  if(!allowed(x,y)){x=p.x;y=p.y}
+  x+=cos(a)*flank+(prey.dx||0)*.26;y+=sin(a)*flank+(prey.dy||0)*.26;
+  if(!allowed(x,y)){x=prey.x;y=prey.y}
  }else if(d<=e.r+36){
   x=e.x+cos(a)*78;y=e.y+sin(a)*78;rate=.62
  }
@@ -582,13 +611,14 @@ function tick(dt){
  for(let h of hazards){
  h.life-=dt;
  if(h.life<=0){
- if(dist(h,p)<=h.r)hurt(h,1.2);pulse(h.x,h.y,h.r,h.col);burst(h.x,h.y,h.col,10,160)
+ hitPack(h,h,h.r,1.2);if(dist(h,p)<=h.r)hurt(h,1.2);pulse(h.x,h.y,h.r,h.col);burst(h.x,h.y,h.col,10,160)
  }
  }
  hazards=hazards.filter(h=>h.life>0);
  for(let s of shots){
  s.life-=dt;if(s.missile){updateMissile(s,dt);continue}s.x+=cos(s.a)*dt*s.speed;s.y+=sin(s.a)*dt*s.speed;
  if(field&&rocks.some(o=>(o.x-s.x)**2+(o.y-s.y)**2<o.r**2))s.life=0;
+ else if(hitPack(s,s,0,s.big?1.12:.85,true))s.life=0;
  else if(dist(p,s)<28){if(s.web&&!p.inv&&!p.roll&&!p.parry)p.snare=1.3;hurt(s,s.big?1.12:.85);s.life=0}
  }
  shots=shots.filter(s=>s.life>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H);
@@ -605,15 +635,15 @@ function tick(dt){
  effects=effects.filter(a=>a.life>0);foes=foes.filter(e=>e.hp>0);contextual()
  if(pendingEpisode&&!mode&&!winTimer){pendingEpisode=false;storyCheck()}
 }
-function special(e){
+function special(e,prey){
  const n=e.big===4?(e.cycle=(e.cycle??0)+1)%6:zone;
  const col=['#b8f981','#6bf6ff','#ffbb4c','#aeeeff','#ff7552','#ef85ef'][n];
  function mark(x,y,r,delay){if(x>=0&&y>=0&&x<=W&&y<=H)hazards.push({x,y,r,col,life:delay,dur:delay})}
- let a=angle(e,p);
- if(n===0){for(let j=-2;j<=2;j++)mark(p.x+j*100*cos(a),p.y+j*100*sin(a),70,.85+.1*abs(j))}
- if(n===1){for(let j=-3;j<=3;j++)mark(p.x+j*104,p.y,85,1+.1*j)}
- if(n===2){for(let j=0;j<7;j++)mark(p.x+cos(a+j*T/7)*130,p.y+sin(a+j*T/7)*130,76,.8+j*.1);mark(p.x,p.y,80,1.44)}
- if(n===3){for(let j=-2;j<=2;j++){mark(p.x+j*123,p.y,78,1.02);if(j)mark(p.x,p.y+j*123,78,1.02)}}
- if(n===4){mark(p.x,p.y,144,1.1);for(let j=0;j<6;j++)mark(p.x+cos(j*T/6)*270,p.y+sin(j*T/6)*270,105,1.7)}
- if(n===5){for(let j=-3;j<=3;j++){mark(p.x+j*90,p.y+j*90,83,1.05);if(j)mark(p.x+j*90,p.y-j*90,83,1.55)}}
+ let a=angle(e,prey);
+ if(n===0){for(let j=-2;j<=2;j++)mark(prey.x+j*100*cos(a),prey.y+j*100*sin(a),70,.85+.1*abs(j))}
+ if(n===1){for(let j=-3;j<=3;j++)mark(prey.x+j*104,prey.y,85,1+.1*j)}
+ if(n===2){for(let j=0;j<7;j++)mark(prey.x+cos(a+j*T/7)*130,prey.y+sin(a+j*T/7)*130,76,.8+j*.1);mark(prey.x,prey.y,80,1.44)}
+ if(n===3){for(let j=-2;j<=2;j++){mark(prey.x+j*123,prey.y,78,1.02);if(j)mark(prey.x,prey.y+j*123,78,1.02)}}
+ if(n===4){mark(prey.x,prey.y,144,1.1);for(let j=0;j<6;j++)mark(prey.x+cos(j*T/6)*270,prey.y+sin(j*T/6)*270,105,1.7)}
+ if(n===5){for(let j=-3;j<=3;j++){mark(prey.x+j*90,prey.y+j*90,83,1.05);if(j)mark(prey.x+j*90,prey.y-j*90,83,1.55)}}
 }

@@ -287,6 +287,7 @@ const raid=(()=>{
     if(k==='finisher'&&(!target||distance(p,target)>158+target.r))return;
     if(k==='shuriken'&&(!target||distance(p,target)>420))return;
     if(k==='bloom'&&!s.players.some(o=>o.hp>0&&o.hp<o.max))return;
+    if(p.job==='summoner'&&!bond.canCast(p,k))return;
     p.timers[i]=skill.cd;p.mp-=skill.cost;p.lock=.3;
     if(p.job==='summoner'){
       bond.cast(p,k,lv);
@@ -478,7 +479,8 @@ const raid=(()=>{
     }else if(input?.attack&&!p.cd)basic(s,p)
   }
   function state(e,name,duration=1){
-    e.state=name;e.age=0;e.duration=duration
+    e.state=name;e.age=0;e.duration=duration;
+    if(name==='walk'||name==='stun')e.wolfId=undefined
   }
   function hunt(s,e,pattern){
     // Most enemies converge on nearby threats. Every third boss attack and
@@ -513,6 +515,20 @@ const raid=(()=>{
     state(e,'warn',warn*(e.angry?.85:1)*(1-s.zone*.027));
     e.turn++
   }
+  // Wolves can intercept shots and soak area damage. Other companions stay ethereal.
+  function hitWolves(s,origin,r,damage,shot=false){
+    for(const p of s.players){
+      if(p.hp<=0||!p.spirits?.length)continue;
+      for(const w of p.spirits){
+        if(w.kind!=='wolf'||!bond.living(w))continue;
+        const reach=shot?w.r+10:r;
+        if(abs(origin.x-w.x)>reach||abs(origin.y-w.y)>reach||distance(origin,w)>reach||obstacle(s,origin,w))continue;
+        bond.hurt(w,damage);
+        if(shot)return true
+      }
+    }
+    return false
+  }
   function enemyAttack(s,e){
     const k=e.pattern,boss=!!e.big;
     const dmg=(boss?(e.big===2?19:23):11)*(1+s.zone*.06)*(e.angry?1.13:1);
@@ -520,8 +536,9 @@ const raid=(()=>{
     e.damage=dmg;
     if(k==='dash')return;
     if(k==='meteor'||k==='smash'||k==='burst'){
-      const origin=e.target||e;
-      for(const p of s.players)if(distance(p,origin)<=e.range&&!obstacle(s,origin,p))hurt(s,p,dmg*(k==='burst'?.86:1.2));
+      const origin=e.target||e,damage=dmg*(k==='burst'?.86:1.2);
+      hitWolves(s,origin,e.range,damage);
+      for(const p of s.players)if(distance(p,origin)<=e.range&&!obstacle(s,origin,p))hurt(s,p,damage);
       pulse(s,origin,e.range,k==='meteor'?'#ff5979':'#ff9d74',k==='meteor'?'nova':'ring');
       if(k!=='burst')return
     }
@@ -564,9 +581,12 @@ const raid=(()=>{
   function enemyTurn(s,e,dt){
     if(e.hp<=0)return;
     e.flash=max(0,e.flash-dt);
+    // Pick a target before winding up. Telegraphs stay fixed even if a wolf vanishes.
+    const wolf=e.state==='walk'?bond.taunt(e,s.players):bond.findWolf(s.players,e.wolfId);
+    e.wolfId=wolf?.id;
     if(s.campaign&&s.field){
       const aggro=e.awake?1180:e.big?795:630;
-      if(!s.players.some(p=>p.hp>0&&distance(p,e)<=aggro)){
+      if(!e.wolfId&&!s.players.some(p=>p.hp>0&&distance(p,e)<=aggro)){
         if(e.awake){e.awake=false;e.wait=.65;delete e.target;state(e,'walk')}
         return
       }
@@ -592,7 +612,13 @@ const raid=(()=>{
       if(e.pattern==='dash'){
         const delta=e.range*min(dt,e.duration-e.age+dt)/e.duration;
         move(s,e,delta*cos(e.dir),delta*sin(e.dir));
-        for(const p of s.players)if(distance(e,p)<e.r+23)hurt(s,p,e.damage)
+        if(wolf&&distance(e,wolf)<e.r+wolf.r){
+          bond.hurt(wolf,e.damage);
+          e.age=e.duration
+        }else{
+          hitWolves(s,e,e.r+23,e.damage);
+          for(const p of s.players)if(distance(e,p)<e.r+23)hurt(s,p,e.damage)
+        }
       }
       if(e.age>=e.duration)state(e,'stun',e.big?(e.angry?.27:.46):.63);
       return
@@ -607,7 +633,7 @@ const raid=(()=>{
     e.wait=max(0,e.wait-dt);
     const rotation=monsters[e.kind][e.big?4:3];
     let k=rotation[e.turn%rotation.length];
-    const p=hunt(s,e,k);
+    const p=wolf||hunt(s,e,k);
     if(!p)return;
     const d=distance(e,p),a=angle(e,p);
     e.dir=a;
@@ -671,6 +697,7 @@ const raid=(()=>{
         return false
       }
     }else{
+      if(hitWolves(s,b,0,b.damage,true))return false;
       for(const p of s.players)if(p.hp>0&&distance(p,b)<29){
         hurt(s,p,b.damage,b.web);
         return false
