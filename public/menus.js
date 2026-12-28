@@ -164,7 +164,7 @@ function modal(k,keep=false){
     '<div class="switch">'+difficulties.map((r,i)=>btn('difficulty:'+i,r.name,r===rules()?'picked':'',lastCombat>0)).join('')+'</div>'+
     '<small>'+['공격 속도와 피해가 낮습니다.','빈틈을 노리는 적에게 맞서세요.','더 빠른 연속 공격과 강한 피해에 주의하세요.'][save.difficulty??1]+
     '<br>일반 몬스터 재등장 '+rules().delay+'초'+(next!=null?'　·　다음 등장 '+(next?next+'초 후':'대기 중'):'')+'</small>'+
-    '<p>붉은 범위를 피하고 푸른 방어 자세는 스킬로 깨세요.</p><small>'+(touch?'공격 버튼을 길게 누르면 연속 공격합니다.<br>상자·아이템·출구 앞에서 공격 버튼을 한 번 누르세요.':'WASD 이동 · J 공격 및 상호작용 · K 구르기<br>Q / R / E / X 스킬 · F 체력 물약 · I 가방 · M 지도')+'</small><small>'+(writeOK?'이 브라우저에 진행 상황 자동 저장':'저장 공간을 사용할 수 없습니다.')+'　·　'+floor(elapsed/60)+'분</small>'+btn('resume','계속하기','primary')+'<div class="actions">'+btn('page:album','음악 감상실')+btn('sound',muted?'소리 켜기':'전체 음소거')+btn('page:quest','의뢰 보기')+'</div><small class="song">♫　'+(muted?'전체 음소거':sounds.music()?sounds.trackName():'배경음악 꺼짐')+'</small>'+(save.done[54]?btn('page:plus','새 여정 +'):'')+btn('page:reset','처음부터 시작','subtle');
+    scenery.controls()+'<p>붉은 범위를 피하고 푸른 방어 자세는 스킬로 깨세요.</p><small>'+(touch?'공격 버튼을 길게 누르면 연속 공격합니다.<br>상자·아이템·출구 앞에서 공격 버튼을 한 번 누르세요.':'WASD 이동 · J 공격 및 상호작용 · K 구르기<br>Q / R / E / X 스킬 · F 체력 물약 · I 가방 · M 지도')+'</small><small>'+(writeOK?'이 브라우저에 진행 상황 자동 저장':'저장 공간을 사용할 수 없습니다.')+'　·　'+floor(elapsed/60)+'분</small>'+btn('resume','계속하기','primary')+'<div class="actions">'+btn('page:album','음악 감상실')+btn('sound',muted?'소리 켜기':'전체 음소거')+btn('page:quest','의뢰 보기')+'</div><small class="song">♫　'+(muted?'전체 음소거':sounds.music()?sounds.trackName():'배경음악 꺼짐')+'</small>'+(save.done[54]?btn('page:plus','새 여정 +'):'')+btn('page:reset','처음부터 시작','subtle');
  }
  if(k==='dead')h+='<p>획득한 장비와 진행 상황은 유지됩니다.</p>'+btn('retry','회복하고 재도전','primary');
  if(k==='reset'||k==='plus')h+='<p>'+(k==='reset'?''+jobName()+'의 장비와 진행 기록만 사라집니다.':'장비와 성장 기록을 유지하고 더 강한 적과 새로 시작합니다.')+'</p>'+btn('restart',k==='reset'?'이 주인공만 초기화':'다음 회차 시작')+btn('page:pause','취소','primary');
@@ -191,6 +191,8 @@ $('dialog').onclick=e=>{
  case 'warp':if(save.visited[n]&&lastCombat<=0){fx('portal');enter(n,'warp');return}break;
  case 'difficulty':if(mode==='pause'&&lastCombat<=0&&difficulties[n])save.difficulty=n;break;
  case 'sound':sound();break;
+ case 'visual':scenery.set(arg);render();break;
+ case 'motion':scenery.set('motion');break;
  case 'music':{
   const on=muted||!sounds.music();
   if(muted)sound();sounds.music(on);saveAudioPref();break

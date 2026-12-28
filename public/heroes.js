@@ -38,6 +38,7 @@ function initHeroes(){
  if(updateInvite())requestAnimationFrame(checkInvite)
 }
 function heroKey(k){
+ if(scenery.key(k))return true;
  const active=document.activeElement,i=heroIds.indexOf(active?.id);
  if(/^Digit[1-6]$/.test(k))$(heroIds[+k.slice(-1)-1]).click();
  else if(k==='KeyP')$('teamUp').click();
@@ -82,6 +83,7 @@ function chooseHero(job){
  p=null;enter(save.at,'boot')
 }
 function paintRoster(ts){
+ scenery.title(ts);if(scenery.viewing())return;
  if(heroFrame>=0&&ts-heroFrame<50)return;heroFrame=ts;
  const t=ts/1000;
  for(const id of heroIds){

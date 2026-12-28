@@ -58,7 +58,7 @@ private final class GameController: UIViewController, WKNavigationDelegate {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let bridge = GameBridge(entry: entry)
-        for name in ["party", "copy"] {
+        for name in ["party", "copy", "texture"] {
             config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: name)
         }
 
@@ -143,6 +143,20 @@ private final class GameBridge: NSObject, WKScriptMessageHandlerWithReply {
               source.standardizedFileURL.path == entry.standardizedFileURL.path,
               let text = message.body as? String else {
             replyHandler(nil, "허용되지 않은 요청입니다.")
+            return
+        }
+
+        // Opaque file origins may be rejected as texture sources by WebGL.
+        // Supply only these bundled board textures through a same-document data URL.
+        if message.name == "texture" {
+            let allowed = ["glade", "ruins", "sand", "maple", "ice", "lava", "abyss"]
+            guard allowed.contains(text),
+                  let url = Bundle.main.url(forResource: text, withExtension: "webp", subdirectory: "public"),
+                  let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+                replyHandler(nil, "배경을 찾을 수 없습니다.")
+                return
+            }
+            replyHandler("data:image/webp;base64," + data.base64EncodedString(), nil)
             return
         }
 

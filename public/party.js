@@ -386,10 +386,10 @@ const party=(()=>{
   const center=frames.get(me.id),scale=max(width/1672,height/(portrait?1330:960)),vw=width/scale,vh=height/scale
   const cx=clamp(center.x,vw/2,1672-vw/2),cy=vh>941?508:clamp(center.y-70,vh/2,941-vh/2)
   const left=cx-vw/2,top=cy-vh/2
-  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#0c0810';c.fillRect(0,0,width,height)
+  const lit=scenery.begin({x:left,y:top,w:vw,h:vh,W:1672,H:941,field:false,area:[1,10,19,28,37,46,54][room.zone],zone:min(5,room.zone),player:center,t:clock,source:terrain})
   c.save();c.scale(scale,scale);c.translate(-left,-top)
-  if(terrain){c.imageSmoothingEnabled=true;c.drawImage(terrain,0,0,1672,941)}
-  nightfall(left,top,vw,vh,center.x,center.y,clock)
+  if(!lit&&terrain){c.imageSmoothingEnabled=true;c.drawImage(terrain,0,0,1672,941)}
+  if(!lit)nightfall(left,top,vw,vh,center.x,center.y,clock)
   c.strokeStyle='#fec1845c';c.lineWidth=2;c.beginPath();c.roundRect(193,280,1284,527,45);c.stroke()
   c.imageSmoothingEnabled=false
   for(const a of frames.values())if(a.state==='warn')warnings(a)

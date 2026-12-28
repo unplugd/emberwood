@@ -1,3 +1,5 @@
+import {testScenes} from './scene-test.mjs'
+import {testMaterials} from './material-test.mjs'
 import {testSummonParty} from "./summon-party.mjs"
 import { testFourParty } from './four-party.mjs'
 import { createContext, runInContext } from 'node:vm'
@@ -10,6 +12,9 @@ import { database } from './database.mjs'
 const source = ['const files = {};', readFileSync('public/bond.js','utf8'), ...['raid', 'campaign', 'api'].map(name =>
   readFileSync('worker/' + name + '.js', 'utf8'))].join('\n')
 const { default: site } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+
+testMaterials(test,assert)
+testScenes(test,assert)
 
 function fixture(t) {
   const env = { DB: database() }

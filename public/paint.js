@@ -5,7 +5,12 @@ function glow(x,y,r,col){
 function star(x,y,size,col){
  x=round(x);y=round(y);let s=round(size);c.fillStyle=col;c.fillRect(x-s,y-1,s*2,3);c.fillRect(x-1,y-s,3,s*2);c.fillRect(x-2,y-2,5,5)
 }
-function shadow(w){c.fillStyle=area?'#060e23a1':'#24382580';c.beginPath();c.ellipse(0,0,w,w*.34,0,0,T);c.fill()}
+function shadow(w){
+ c.save();c.scale(1,.38);
+ const s=c.createRadialGradient(0,0,w*.15,w*.21,w*.31,w*1.36);
+ s.addColorStop(0,'#050919bd');s.addColorStop(.6,'#070c2361');s.addColorStop(1,'#05081700');
+ c.fillStyle=s;c.fillRect(-w*1.4,-w*1.3,w*3,w*3);c.restore()
+}
 function local(x,y,fn){c.save();c.translate(round(x),round(y));fn();c.restore()}
 function stamp(i,w,baseline=0){let h=round(i.height/i.width*w);c.drawImage(i,-round(w/2),baseline-h,w,h)}
 function decor(o){
@@ -190,14 +195,17 @@ function render(){
  if(!ready)return;
  camera();let t=clock,vx=-ox/zoom,vy=-oy/zoom,vw=width/zoom,vh=height/zoom;
  let visible=o=>o.x>=vx-160&&o.x<=vx+vw+160&&o.y>=vy-140&&o.y<=vy+vh+240;
- c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#0b1f22';c.fillRect(0,0,width,height);
- c.save();c.translate(ox+(random()-.5)*shake,oy+(random()-.5)*shake);c.scale(zoom,zoom);
+ const sx=ox+(random()-.5)*shake,sy=oy+(random()-.5)*shake;
+ const lit=scenery.begin({x:-sx/zoom,y:-sy/zoom,w:vw,h:vh,W,H,field,area,zone,t,player:p,source:field?land.plate:bg});
+ c.save();c.translate(sx,sy);c.scale(zoom,zoom);
+ if(!lit){
  if(field)land.draw(c,vx,vy,vw,vh,t);
  else{
  c.imageSmoothingEnabled=true;c.drawImage(bg,0,0,W,H);
  if(portrait){c.save();c.scale(1,-1);c.drawImage(bg,0,0,bg.width,24,0,0,W,80);c.drawImage(bg,0,-H*2,W,H);c.restore()}
  }
  nightfall(vx,vy,vw,vh,p.x,p.y,t);
+ }
  c.imageSmoothingEnabled=false;
  if(waypoint){c.strokeStyle='#f9ffd5';c.lineWidth=3;c.beginPath();c.ellipse(waypoint.x,waypoint.y,16+sin(t*5)*3,7,0,0,T);c.stroke()}
  for(let h of hazards)if(visible(h)){
@@ -211,7 +219,7 @@ function render(){
  let active=foes.filter(e=>e.hp>0&&!e.sleep&&visible(e));
  for(let e of foes)if(e.hp>0&&e.state==='warn')warnings(e);
  for(let o of [...props.filter(visible),...active,...(p.spirits||[]).filter(visible),p].sort((a,b)=>a.y-b.y))o===p?drawPlayer():o.spirit?paintSpirit(o,t):o.kind?drawEnemy(o):decor(o);
- if(field){c.save();c.globalAlpha=.47;land.front(c,vx,vy,vw,vh,t,p.x,p.y);c.restore()}else atmosphere();
+ if(!lit&&field){c.save();c.globalAlpha=.47;land.front(c,vx,vy,vw,vh,t,p.x,p.y);c.restore()}else if(!lit)atmosphere();
  for(let v of effects)paintEffect(v);
  for(let s of shots)if(visible(s))local(s.x,s.y-30,()=>{
  if(s.talisman)paintTalisman(s,t);else if(s.arrow)drawArrow(c,s,t);else if(s.missile)drawMissile(c,s,t);

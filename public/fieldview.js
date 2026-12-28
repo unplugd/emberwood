@@ -181,7 +181,7 @@ const fieldView=(()=>{
    if(hint.textContent!==label){hint.textContent=label;attack?.classList.toggle('canUse',!!prompt)}
    if(!layer.hidden)updateMap(g,me,frames,view)
   }
-  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#0e0911';c.fillRect(0,0,width,height)
+  const lit=scenery.begin({x,y,w,h,W:g.width,H:g.height,field:g.field,area:g.area,zone:g.zone,player:center,t:clock,source:g.field?land.plate:photo})
   // decor() and drawEnemy() read a handful of solo globals. Use only the
   // current snapshot for this synchronous draw and leave the solo save intact.
   const previous=[area,zone,save,field,near]
@@ -189,6 +189,7 @@ const fieldView=(()=>{
   try{
    area=g.area;zone=g.zone;save=g;field=g.field;near=null
    c.scale(scale,scale);c.translate(-x,-y)
+   if(!lit){
    if(g.field)land.draw(c,x,y,w,h,clock)
    else if(photo){
     c.imageSmoothingEnabled=true;c.drawImage(photo,0,0,g.width,g.height)
@@ -196,6 +197,7 @@ const fieldView=(()=>{
     c.fillStyle='#64525e';c.fillRect(0,0,g.width,g.height)
    }
    nightfall(x,y,w,h,view.lightX,view.lightY,clock)
+   }
    c.imageSmoothingEnabled=false
    const actors=g.props.filter(a=>onScreen(a)&&visibleProp(g,a))
    if(me.prompt&&me.hp>0){
@@ -216,7 +218,7 @@ const fieldView=(()=>{
     else if(a.kind)drawEnemy(a)
     else hero(a,clock,scale)
    }
-   if(g.field)land.front(c,x,y,w,h,clock,center.x,center.y)
+   if(!lit&&g.field)land.front(c,x,y,w,h,clock,center.x,center.y)
    for(const e of g.effects)if(e.x2!=null||onScreen(e)||e.size>155)paintEffect(e)
    for(const s of g.shots)if(onScreen(s)){
     const lead=min(age,.11)*(s.speed||0)

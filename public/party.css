@@ -1,4 +1,4 @@
-#game.raiding>:not(#world){display:none!important}
+#game.raiding>:not(#world,#scenery,#software){display:none!important}
 #party{position:fixed;inset:0;z-index:100;color:#f5e7d2;word-break:keep-all;text-align:center}
 #party.lobby{display:flex;align-items:safe center;justify-content:center;background:linear-gradient(#08081049,#080511ab),url(title.webp) center/cover;overflow:auto;padding:max(env(safe-area-inset-top),18px) 14px max(24px,env(safe-area-inset-bottom))}
 #party.lobby *,.lobby{touch-action:pan-y}

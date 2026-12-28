@@ -822,5 +822,5 @@
     air(c,x,y,w,h,t);
     c.restore();
   }
-  window.land={init,draw,front,release};
+  window.land={init,draw,front,release,get plate(){return plate},get props(){return props}};
 })();

@@ -1,5 +1,5 @@
 'use strict';
-const $=s=>document.getElementById(s),cv=$('world'),c=cv.getContext('2d',{alpha:false}),PI=Math.PI,T=2*PI;
+const $=s=>document.getElementById(s),cv=$('world'),c=cv.getContext('2d',{alpha:true}),PI=Math.PI,T=2*PI;
 const {sin,cos,abs,hypot,random,round,min,max,atan2,floor}=Math,clamp=(x,a,b)=>min(b,max(a,x)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>atan2(b.y-a.y,b.x-a.x),fx=sounds.fx;
 let W=1672,H=941,width,height,dpr,zoom,ox,oy,camX,camY,portrait,touch,ready=false,mode='',clock=0,elapsed=0,shake=0,fade=0,toast=0,stop=0,playing=false,winTimer=0,area=7,p,foes=[],props=[],shots=[],particles=[],labels=[],effects=[],near,save,muted=false,waypoint=null,attackHeld=false,queued=0,rollQueued=false,activeTime=0;
 const keys=new Set(),joy={id:null,x:0,y:0},SAVE='emberwood-journey-2';
@@ -232,7 +232,11 @@ function objective(){
 function regionPhoto(i){return i===7?'glade':i===54?'abyss':i%9===1?['ruins','sand','maple','ice','lava','ruins'][floor(i/9)]:null}
 async function imageFor(name){
  if(location.protocol==='file:'){
-  const image=new Image();image.src='./'+name+'.webp';await image.decode();return image
+  const image=new Image(),bridge=window.webkit?.messageHandlers?.texture;
+  if(bridge){
+   try{image.src=await bridge.postMessage(name);await image.decode();return image}catch{}
+  }
+  image.src='./'+name+'.webp';await image.decode();return image
  }
  const response=await fetch('./'+name+'.webp',{cache:'force-cache'});if(!response.ok)throw Error('area');
  const blob=await response.blob();

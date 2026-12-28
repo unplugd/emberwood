@@ -11,7 +11,11 @@ case "${1:-check}" in
  check)
   xcodebuild "${args[@]}" -derivedDataPath "$out" CODE_SIGNING_ALLOWED=NO build
   app="$out/Build/Products/Release-iphoneos/Emberwood.app"
-  for file in index.html device.js control.js title.webp glade.webp; do test -s "$app/public/$file"; done
+  for file in index.html device.js control.js title.webp glade.webp \
+              lighting.js scenery.js shaders.js materials.js sky.js grove.js raster.js \
+              vista0.webp vista1.webp vista3.webp; do
+    test -s "$app/public/$file"
+  done
   test -s "$app/Assets.car"
   test -s "$app/PrivacyInfo.xcprivacy"
   echo '서명 전 빌드와 게임 리소스 확인 완료'
